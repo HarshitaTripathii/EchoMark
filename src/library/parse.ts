@@ -2,19 +2,21 @@
 // The parser — turns X's big messy JSON into clean little tweet
 // records.
 //
-// X changes its JSON shape sometimes, so this code is deliberately
-// forgiving: if it doesn't understand something, it skips that
-// piece quietly instead of crashing. Never trust X's shape 100%.
+// Two brains, tried in order:
+//   1. THE MAP    — walks X's known container structure (fast, precise)
+//   2. THE METAL DETECTOR — if the map fails because X renamed
+//      things again, we sweep the ENTIRE JSON for anything
+//      tweet-shaped. Slower, but X can't hide from it.
 // ─────────────────────────────────────────────────────────────
 
 // one clean record per saved tweet — this is ALL we keep
 export type SavedTweet = {
-  id: string;          // X's tweet id
-  text: string;        // the tweet's text
+  id: string;           // X's tweet id
+  text: string;         // the tweet's text
   authorHandle: string; // e.g. "awscloud"
-  authorName: string;  // e.g. "AWS Cloud"
-  createdAt: string;   // when the tweet was posted
-  url: string;         // link straight to the tweet
+  authorName: string;   // e.g. "AWS Cloud"
+  createdAt: string;    // when the tweet was posted
+  url: string;          // link straight to the tweet
 };
 
 // a tiny safe shovel: dig into nested objects without ever crashing
@@ -26,6 +28,20 @@ function dig(obj: any, ...path: string[]): any {
   }
   return current;
 }
+
+// remove duplicates by tweet id
+function dedupe(tweets: SavedTweet[]): SavedTweet[] {
+  const seen = new Set<string>();
+  return tweets.filter((t) => {
+    if (seen.has(t.id)) return false;
+    seen.add(t.id);
+    return true;
+  });
+}
+
+// ═════════════════════════════════════════════════════════════
+// BRAIN 1: THE MAP — X's known container structure
+// ═════════════════════════════════════════════════════════════
 
 // take one tweet-shaped blob out of X's JSON, or return null
 function tweetFromItem(item: any): SavedTweet | null {
@@ -42,27 +58,32 @@ function tweetFromItem(item: any): SavedTweet | null {
   const user = dig(result, "core", "user_results", "result", "legacy");
   const handle = user?.screen_name;
 
-  // no id or no author? skip it quietly
-  if (!id || !handle) return null;
+  // no id? skip it quietly
+  if (!id) return null;
+
+  const safeHandle = handle ?? "unknown";
 
   return {
     id: String(id),
     text: legacy?.full_text ?? "",
-    authorHandle: handle,
-    authorName: user?.name ?? handle,
+    authorHandle: safeHandle,
+    authorName: user?.name ?? safeHandle,
     createdAt: legacy?.created_at ?? "",
-    url: `https://x.com/${handle}/status/${id}`,
+    url:
+      safeHandle !== "unknown"
+        ? `https://x.com/${safeHandle}/status/${id}`
+        : `https://x.com/i/web/status/${id}`,
   };
 }
 
-export function parseBookmarksJson(json: any): SavedTweet[] {
+function parseWithMap(json: any): SavedTweet[] {
   const found: SavedTweet[] = [];
-  let timeline: any;
 
   // X has renamed this whole area at least once (Bookmarks →
   // History). Instead of guessing the exact key, we look at
   // whatever X put inside "data" and take the first thing that
-  // actually looks like a timeline. Future-proof.
+  // actually looks like a timeline.
+  let timeline: any;
   const data = json?.data;
   if (data && typeof data === "object") {
     for (const key of Object.keys(data)) {
@@ -109,11 +130,75 @@ export function parseBookmarksJson(json: any): SavedTweet[] {
     }
   }
 
-  // remove duplicates inside one page, just in case
-  const seen = new Set<string>();
-  return found.filter((t) => {
-    if (seen.has(t.id)) return false;
-    seen.add(t.id);
-    return true;
-  });
+  return dedupe(found);
+}
+
+// ═════════════════════════════════════════════════════════════
+// BRAIN 2: THE METAL DETECTOR — sweep everything
+// ═════════════════════════════════════════════════════════════
+
+// these hold tweets quoted/retweeted INSIDE a saved tweet —
+// not the saves themselves. Skip them so the library stays honest.
+const SKIP_KEYS = new Set(["quoted_status_result", "retweeted_status_result"]);
+
+function sweep(node: any, found: SavedTweet[]): void {
+  if (!node || typeof node !== "object") return;
+
+  if (Array.isArray(node)) {
+    for (const item of node) sweep(item, found);
+    return;
+  }
+
+  // unwrap X's extra packaging layer if present
+  let candidate = node;
+  if (candidate.__typename === "TweetWithVisibilityResults" && candidate.tweet) {
+    candidate = candidate.tweet;
+  }
+
+  // does this object look like a tweet?
+  const legacy = candidate.legacy;
+  const id = candidate.rest_id;
+  if (id && legacy && typeof legacy.full_text === "string") {
+    const user = dig(candidate, "core", "user_results", "result", "legacy");
+    const handle = user?.screen_name ?? "unknown";
+
+    found.push({
+      id: String(id),
+      text: legacy.full_text,
+      authorHandle: handle,
+      authorName: user?.name ?? handle,
+      createdAt: legacy.created_at ?? "",
+      url:
+        handle !== "unknown"
+          ? `https://x.com/${handle}/status/${id}`
+          : `https://x.com/i/web/status/${id}`,
+    });
+  }
+
+  // keep walking, whatever X called the boxes
+  for (const key of Object.keys(node)) {
+    if (SKIP_KEYS.has(key)) continue;
+    sweep(node[key], found);
+  }
+}
+
+function parseWithDetector(json: any): SavedTweet[] {
+  const found: SavedTweet[] = [];
+  sweep(json, found);
+  return dedupe(found);
+}
+
+// ═════════════════════════════════════════════════════════════
+// THE ENTRY — try the map, fall back to the detector
+// ═════════════════════════════════════════════════════════════
+
+export function parseBookmarksJson(json: any): SavedTweet[] {
+  const mapped = parseWithMap(json);
+  if (mapped.length > 0) return mapped;
+
+  const detected = parseWithDetector(json);
+  if (detected.length > 0) {
+    console.log("[EchoMark] 🧲 the map missed, but the metal detector found tweets");
+  }
+  return detected;
 }
