@@ -52,6 +52,9 @@ chrome.runtime.onMessage.addListener((message: any, _sender, sendResponse) => {
       console.log(
         `[EchoMark] captured page: ${tweets.length} tweets, ${stored} new → Library total: ${total}`
       );
+      if (tweets.length === 0) {
+        console.log("[EchoMark] ⚠️ a page arrived but the parser found 0 tweets — X's shape changed, tell the builder");
+      }
       sendResponse({ stored, total });
     })();
     return true;

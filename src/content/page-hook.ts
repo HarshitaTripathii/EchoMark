@@ -5,7 +5,7 @@
 // delivers bookmark data to the page, we copy it for EchoMark.
 //
 // Rules it lives by:
-//   • only looks at traffic containing the word "Bookmarks"
+//   • only looks at X's own internal API calls (/i/api/)
 //   • never modifies anything, never blocks anything
 //   • never sends anything anywhere except to EchoMark's own
 //     content script, one tab over.
@@ -24,8 +24,34 @@
     window.postMessage({ source: "echomark-hook", ...event }, "*");
   }
 
+  // X's internal calls look like:
+  //   https://x.com/i/api/graphql/<hash>/Bookmarks?variables=...
+  // This digs out the readable name ("Bookmarks").
+  function operationName(url: string): string {
+    const match = url.match(/\/graphql\/[^/]+\/([A-Za-z0-9_]+)/);
+    return match ? match[1] : "";
+  }
+
+  // X renamed "Bookmarks" to "History" in the visible UI, and the
+  // invisible calls may use either name. We listen for BOTH,
+  // case-blind. If X renames it again, the debug list (below)
+  // will tell us the new name within one page load.
   function interestingUrl(url: string): boolean {
-    return url.includes("Bookmarks");
+    if (!url.includes("/i/api/")) return false; // only X's own API
+    const name = operationName(url).toLowerCase();
+    return name.includes("bookmark") || name.includes("history");
+  }
+
+  // ── DEBUG EARS ─────────────────────────────────────────────
+  // Every unique X call gets logged ONCE to the console. This is
+  // how we discover X's current names. Harmless: local console only.
+  const seen = new Set<string>();
+  function noteSeen(url: string) {
+    if (!url.includes("/i/api/")) return;
+    const name = operationName(url);
+    if (!name || seen.has(name)) return;
+    seen.add(name);
+    console.log(`[EchoMark] 🔍 saw X call: ${name}`);
   }
 
   // keep only the headers we might need later for re-asking X politely
@@ -57,6 +83,8 @@
     return realFetch.call(window, input, init).then((response: Response) => {
       try {
         const url = typeof input === "string" ? input : input?.url ?? "";
+        noteSeen(url);
+
         if (interestingUrl(url)) {
           // remember HOW X asked, so a future upgrade can re-ask directly
           tellExtension({
@@ -69,7 +97,10 @@
           const copy = response.clone();
           copy
             .json()
-            .then((body) => tellExtension({ kind: "bookmarks-response", body }))
+            .then((body) => {
+              console.log(`[EchoMark] 🎣 captured: ${operationName(url)}`);
+              tellExtension({ kind: "bookmarks-response", body });
+            })
             .catch(() => {
               /* not JSON — ignore */
             });
@@ -85,18 +116,21 @@
   const realOpen = XMLHttpRequest.prototype.open;
 
   XMLHttpRequest.prototype.open = function (this: XMLHttpRequest, method: string, url: string) {
-    if (typeof url === "string" && interestingUrl(url)) {
-      this.addEventListener("load", () => {
-        try {
-          const body = JSON.parse(this.responseText);
-          tellExtension({ kind: "bookmarks-response", body });
-        } catch {
-          /* not JSON — ignore */
-        }
-      });
+    if (typeof url === "string") {
+      noteSeen(url);
+      if (interestingUrl(url)) {
+        this.addEventListener("load", () => {
+          try {
+            const body = JSON.parse(this.responseText);
+            tellExtension({ kind: "bookmarks-response", body });
+          } catch {
+            /* not JSON — ignore */
+          }
+        });
+      }
     }
     return realOpen.apply(this, arguments as any);
   };
 
-  console.log("[EchoMark] 🎣 page hook is listening for bookmark traffic");
+  console.log("[EchoMark] 🎣 page hook is listening (ears on)");
 })();

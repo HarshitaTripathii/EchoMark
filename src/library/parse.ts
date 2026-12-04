@@ -57,12 +57,29 @@ function tweetFromItem(item: any): SavedTweet | null {
 
 export function parseBookmarksJson(json: any): SavedTweet[] {
   const found: SavedTweet[] = [];
+  let timeline: any;
 
-  // X has changed this path before, so we try the new name first,
-  // then the old name
-  const timeline =
-    dig(json, "data", "bookmark_timeline_v2", "timeline") ??
-    dig(json, "data", "bookmark_timeline", "timeline");
+  // X has renamed this whole area at least once (Bookmarks →
+  // History). Instead of guessing the exact key, we look at
+  // whatever X put inside "data" and take the first thing that
+  // actually looks like a timeline. Future-proof.
+  const data = json?.data;
+  if (data && typeof data === "object") {
+    for (const key of Object.keys(data)) {
+      const candidate = data[key]?.timeline;
+      if (candidate && Array.isArray(candidate.instructions)) {
+        timeline = candidate;
+        break;
+      }
+    }
+  }
+
+  // old names as backup, in case X uses them again
+  if (!timeline) {
+    timeline =
+      dig(json, "data", "bookmark_timeline_v2", "timeline") ??
+      dig(json, "data", "bookmark_timeline", "timeline");
+  }
 
   if (!timeline) return found;
 

@@ -95,6 +95,30 @@ window.addEventListener("message", (event) => {
   }
 });
 
+// ── the scroll fix ─────────────────────────────────────────────
+// X's page doesn't scroll with "window" — it scrolls inside an
+// inner column element. Scrolling the window politely moved
+// nothing. So we find the real scroller first, then use it.
+function findTheRealScroller(): HTMLElement | null {
+  const column = document.querySelector('[data-testid="primaryColumn"]');
+  let el: HTMLElement | null = column?.parentElement ?? null;
+  while (el) {
+    const style = window.getComputedStyle(el);
+    const scrolls = el.scrollHeight > el.clientHeight + 50;
+    if (scrolls && (style.overflowY === "auto" || style.overflowY === "scroll")) {
+      return el;
+    }
+    el = el.parentElement;
+  }
+  return null; // means: fall back to the window
+}
+
+function scrollDown() {
+  const scroller = findTheRealScroller();
+  if (scroller) scroller.scrollTop = scroller.scrollHeight;
+  else window.scrollTo(0, document.body.scrollHeight);
+}
+
 // ── 2. scroll politely until X says "that's everything" ───────
 async function syncBookmarksPage() {
   if (syncing || !onBookmarksPage()) return;
@@ -106,8 +130,8 @@ async function syncBookmarksPage() {
   const startedAt = Date.now();
 
   for (let page = 0; page < SETTINGS.syncMaxPages; page++) {
-    // gentle scroll to the bottom — X reacts by sending the next page
-    window.scrollTo(0, document.body.scrollHeight);
+    // scroll the RIGHT thing — X reacts by sending the next page
+    scrollDown();
     await sleep(SETTINGS.syncPauseMs);
 
     // stop: X sent two pages in a row with nothing new
@@ -118,8 +142,13 @@ async function syncBookmarksPage() {
     if (Date.now() - startedAt > SETTINGS.syncMaxMinutes * 60_000) break;
   }
 
-  updatePill(`✅ EchoMark: ${capturedTotal} saved posts captured`);
-  setTimeout(removePill, 4000);
+  if (capturedTotal === 0) {
+    // a friendly cry for help instead of a fake success message
+    updatePill("🤔 EchoMark: 0 captured — open F12 console, copy the 'saw X call' lines to your builder");
+  } else {
+    updatePill(`✅ EchoMark: ${capturedTotal} saved posts captured`);
+  }
+  setTimeout(removePill, 6000);
   syncing = false;
 }
 
