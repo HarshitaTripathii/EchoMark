@@ -53,7 +53,8 @@ chrome.runtime.onMessage.addListener((message: any, _sender, sendResponse) => {
         `[EchoMark] captured page: ${tweets.length} tweets, ${stored} new → Library total: ${total}`
       );
       if (tweets.length === 0) {
-        console.log("[EchoMark] ⚠️ a page arrived but the parser found 0 tweets — X's shape changed, tell the builder");
+        console.log("[EchoMark] ⚠️ a page arrived but the parser found 0 tweets");
+        console.log(`[EchoMark] 🔬 shape: ${describeShape(message.body)}`);
       }
       sendResponse({ stored, total });
     })();
@@ -70,6 +71,31 @@ chrome.runtime.onMessage.addListener((message: any, _sender, sendResponse) => {
 
   return false;
 });
+
+// ── a shape describer: when the parser finds 0 tweets, we log a
+// ── compact description of what X ACTUALLY sent, so the builder
+// ── can adjust the parser without seeing the whole file. ──────
+function describeShape(json: any): string {
+  try {
+    const data = json?.data ?? {};
+    const rootKeys = Object.keys(data);
+    const timeline = rootKeys.length ? data[rootKeys[0]]?.timeline : undefined;
+    const instructions = timeline?.instructions ?? [];
+    const types = instructions.map((i: any) => i.type).join(", ");
+    const addEntries = instructions.find((i: any) => Array.isArray(i.entries));
+    const firstEntry = addEntries?.entries?.[0] ?? {};
+    const content = firstEntry?.content ?? {};
+    const itemKeys = content.itemContent ? Object.keys(content.itemContent) : [];
+    return [
+      `data keys: [${rootKeys.join(", ")}]`,
+      `instruction types: [${types}]`,
+      `entry content type: ${content.__typename ?? "none"}`,
+      `itemContent keys: [${itemKeys.slice(0, 12).join(", ")}]`,
+    ].join(" | ");
+  } catch {
+    return "shape unknown (could not read)";
+  }
+}
 
 // ── store only the tweets we don't have yet ────────────────────
 async function saveNewTweets(tweets: SavedTweet[]): Promise<number> {

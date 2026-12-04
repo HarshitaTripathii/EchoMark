@@ -85,7 +85,11 @@ window.addEventListener("message", (event) => {
   if (data.kind === "bookmarks-response") {
     lastBatchAt = Date.now();
     chrome.runtime.sendMessage({ kind: "bookmarks-response", body: data.body }, (reply: any) => {
-      if (!reply) return; // background was asleep — skip
+      if (!reply) {
+        console.log("[EchoMark] ⚠️ background did not answer — tell the builder");
+        return;
+      }
+      console.log(`[EchoMark] library reply: stored=${reply.stored} total=${reply.total}`);
       capturedTotal = reply.total;
       // if nothing new came, note it — two empty pages in a row = we're done
       if (reply.stored === 0) emptyPagesInARow++;
@@ -95,22 +99,38 @@ window.addEventListener("message", (event) => {
   }
 });
 
-// ── the scroll fix ─────────────────────────────────────────────
-// X's page doesn't scroll with "window" — it scrolls inside an
-// inner column element. Scrolling the window politely moved
-// nothing. So we find the real scroller first, then use it.
+// ── the scroll fix, version 2 ─────────────────────────────────
+// X's page does not scroll with "window". It scrolls inside some
+// inner container — and guessing which one failed, so now we
+// SEARCH the page for the biggest genuinely scrollable container,
+// remember it, and scroll that.
+let cachedScroller: HTMLElement | null | undefined;
+
 function findTheRealScroller(): HTMLElement | null {
-  const column = document.querySelector('[data-testid="primaryColumn"]');
-  let el: HTMLElement | null = column?.parentElement ?? null;
-  while (el) {
+  // remember our find — the page skeleton rarely changes
+  if (cachedScroller !== undefined) return cachedScroller;
+
+  let best: HTMLElement | null = null;
+  let bestHeight = 0;
+
+  const candidates = document.querySelectorAll<HTMLElement>("main, div");
+  for (const el of candidates) {
+    if (el.scrollHeight <= el.clientHeight + 100) continue; // not scrollable
     const style = window.getComputedStyle(el);
-    const scrolls = el.scrollHeight > el.clientHeight + 50;
-    if (scrolls && (style.overflowY === "auto" || style.overflowY === "scroll")) {
-      return el;
+    if (style.overflowY !== "auto" && style.overflowY !== "scroll") continue;
+    if (el.scrollHeight > bestHeight) {
+      best = el;
+      bestHeight = el.scrollHeight;
     }
-    el = el.parentElement;
   }
-  return null; // means: fall back to the window
+
+  cachedScroller = best;
+  console.log(
+    best
+      ? `[EchoMark] 📜 found the real scroller (${bestHeight}px tall)`
+      : "[EchoMark] 📜 no inner scroller found — will use window"
+  );
+  return best;
 }
 
 function scrollDown() {
@@ -127,6 +147,7 @@ async function syncBookmarksPage() {
   capturedTotal = 0;
   lastBatchAt = 0;
   updatePill("EchoMark: syncing your saves…");
+  console.log("[EchoMark] 🔄 sync started — scrolling the page to ask X for more");
   const startedAt = Date.now();
 
   for (let page = 0; page < SETTINGS.syncMaxPages; page++) {
@@ -144,11 +165,12 @@ async function syncBookmarksPage() {
 
   if (capturedTotal === 0) {
     // a friendly cry for help instead of a fake success message
-    updatePill("🤔 EchoMark: 0 captured — open F12 console, copy the 'saw X call' lines to your builder");
+    updatePill("🤔 EchoMark: 0 captured — open F12 console, copy the EchoMark lines to your builder");
   } else {
     updatePill(`✅ EchoMark: ${capturedTotal} saved posts captured`);
   }
-  setTimeout(removePill, 6000);
+  console.log(`[EchoMark] 🏁 sync finished — captured total: ${capturedTotal}`);
+  setTimeout(removePill, 10000);
   syncing = false;
 }
 

@@ -98,11 +98,11 @@
           copy
             .json()
             .then((body) => {
-              console.log(`[EchoMark] 🎣 captured: ${operationName(url)}`);
+              console.log(`[EchoMark] 🎣 captured (fetch): ${operationName(url)}`);
               tellExtension({ kind: "bookmarks-response", body });
             })
-            .catch(() => {
-              /* not JSON — ignore */
+            .catch((err: any) => {
+              console.log("[EchoMark] response read failed:", err?.message);
             });
         }
       } catch {
@@ -121,10 +121,16 @@
       if (interestingUrl(url)) {
         this.addEventListener("load", () => {
           try {
-            const body = JSON.parse(this.responseText);
+            // careful: if X set responseType to "json", reading
+            // responseText throws — so we read .response instead
+            let body: any = null;
+            if (this.responseType === "json") body = this.response;
+            else body = JSON.parse(this.responseText);
+
+            console.log(`[EchoMark] 🎣 captured (XHR): ${operationName(url)}`);
             tellExtension({ kind: "bookmarks-response", body });
-          } catch {
-            /* not JSON — ignore */
+          } catch (err: any) {
+            console.log("[EchoMark] XHR body read failed:", err?.message);
           }
         });
       }
