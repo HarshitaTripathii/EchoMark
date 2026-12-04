@@ -66,6 +66,19 @@ function removePill() {
   pill = null;
 }
 
+// ── ghost detector ─────────────────────────────────────────────
+// When you reload the extension, any x.com tab that was already
+// open keeps running the OLD script — a ghost. Ghostes can't talk
+// to the extension anymore, and calling it throws scary red
+// errors. This detector lets ghosts rest in peace, quietly.
+function stillConnected(): boolean {
+  try {
+    return typeof chrome !== "undefined" && !!chrome.runtime?.id;
+  } catch {
+    return false;
+  }
+}
+
 // ── 1. listen for captured pages from the hook ────────────────
 window.addEventListener("message", (event) => {
   const data = event.data as any;
@@ -74,28 +87,38 @@ window.addEventListener("message", (event) => {
   // remember how X asks for bookmarks (a future upgrade will
   // use this to sync without opening the page at all)
   if (data.kind === "bookmarks-request") {
-    chrome.runtime.sendMessage({
-      kind: "bookmarks-request",
-      url: data.url,
-      headers: data.headers,
-    });
+    try {
+      chrome.runtime.sendMessage({
+        kind: "bookmarks-request",
+        url: data.url,
+        headers: data.headers,
+      });
+    } catch {
+      /* we're a ghost — nobody to tell */
+    }
   }
 
   // one page of bookmarks arrived — hand it to the background brain
   if (data.kind === "bookmarks-response") {
+    if (!stillConnected()) return; // ghost: rest in peace
     lastBatchAt = Date.now();
-    chrome.runtime.sendMessage({ kind: "bookmarks-response", body: data.body }, (reply: any) => {
-      if (!reply) {
-        console.log("[EchoMark] ⚠️ background did not answer — tell the builder");
-        return;
-      }
-      console.log(`[EchoMark] library reply: stored=${reply.stored} total=${reply.total}`);
-      capturedTotal = reply.total;
-      // if nothing new came, note it — two empty pages in a row = we're done
-      if (reply.stored === 0) emptyPagesInARow++;
-      else emptyPagesInARow = 0;
-      updatePill(`EchoMark: syncing your saves… ${capturedTotal} so far`);
-    });
+    try {
+      chrome.runtime.sendMessage({ kind: "bookmarks-response", body: data.body }, (reply: any) => {
+        if (chrome.runtime.lastError) return; // nobody home — ignore politely
+        if (!reply) {
+          console.log("[EchoMark] ⚠️ background did not answer — tell the builder");
+          return;
+        }
+        console.log(`[EchoMark] library reply: stored=${reply.stored} total=${reply.total}`);
+        capturedTotal = reply.total;
+        // if nothing new came, note it — two empty pages in a row = we're done
+        if (reply.stored === 0) emptyPagesInARow++;
+        else emptyPagesInARow = 0;
+        updatePill(`EchoMark: syncing your saves… ${capturedTotal} so far`);
+      });
+    } catch {
+      /* ghost — ignore */
+    }
   }
 });
 
@@ -176,13 +199,24 @@ async function syncBookmarksPage() {
 
 // ── 3. x.com is a single-page app: clicking around does NOT ───
 // ──    reload the page. So we check the address periodically. ─
-setInterval(() => {
+//    (and if we've become a ghost after an extension reload,
+//     we stop the clock and leave the page alone)
+const addressWatch = setInterval(() => {
+  if (!stillConnected()) {
+    clearInterval(addressWatch); // ghost: rest in peace, quietly
+    removePill();
+    return;
+  }
   if (syncing || !onBookmarksPage()) return;
-  chrome.storage.local.get(["echomarkLastSync"], (saved: any) => {
-    const lastSync = saved.echomarkLastSync ?? 0;
-    // sync if never synced, or if it's been over an hour
-    if (lastSync === 0 || Date.now() - lastSync > ONE_HOUR_MS) {
-      syncBookmarksPage();
-    }
-  });
+  try {
+    chrome.storage.local.get(["echomarkLastSync"], (saved: any) => {
+      const lastSync = saved.echomarkLastSync ?? 0;
+      // sync if never synced, or if it's been over an hour
+      if (lastSync === 0 || Date.now() - lastSync > ONE_HOUR_MS) {
+        syncBookmarksPage();
+      }
+    });
+  } catch {
+    clearInterval(addressWatch); // ghost: stop the clock
+  }
 }, SETTINGS.syncCheckEveryMs);
