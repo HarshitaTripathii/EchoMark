@@ -30,8 +30,9 @@ export const SETTINGS = {
   toastLifetimeSeconds: 8,
 
   // ── The Library sync (Milestone 2) ────────────────────────
-  // how fast we auto-scroll the bookmarks page (be gentle with X)
-  syncPauseMs: 1500,
+  // how fast we auto-scroll the bookmarks page — 2 seconds
+  // matches the pacing of battle-tested X scrapers (be gentle)
+  syncPauseMs: 2000,
 
   // hard safety caps so a sync can never run forever
   syncMaxPages: 40,

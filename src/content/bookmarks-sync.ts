@@ -13,10 +13,14 @@
 
 import { SETTINGS } from "../settings";
 
-// X renamed the bookmarks page at least once. We know both names.
-const BOOKMARK_PATHS = ["/i/bookmarks", "/i/history"];
+// X renamed Bookmarks to "History", and the Likes tab lives on the
+// SAME page at /i/history/likes — we must never save likes as
+// bookmarks. This pattern matches only the real history/bookmarks
+// tab. (Learned from other bookmark extensions that fought this
+// battle before us.)
+const BOOKMARKS_PATTERN = /^\/i\/(bookmarks(\/|$)|history\/?$)/;
 
-// don't re-sync more often than this (gives X a rest)
+// don't re-run a full scroll-session more often than this
 const ONE_HOUR_MS = 60 * 60 * 1000;
 
 let syncing = false;
@@ -25,11 +29,24 @@ let capturedTotal = 0;
 let lastBatchAt = 0;
 
 function onBookmarksPage(): boolean {
-  return BOOKMARK_PATHS.some((p) => location.pathname.startsWith(p));
+  return BOOKMARKS_PATTERN.test(location.pathname);
 }
 
 function sleep(ms: number): Promise<void> {
   return new Promise((done) => setTimeout(done, ms));
+}
+
+// ── ghost detector ─────────────────────────────────────────────
+// When you reload the extension, any x.com tab that was already
+// open keeps running the OLD script — a ghost. Ghosts can't talk
+// to the extension anymore and would throw scary red errors.
+// This detector lets ghosts rest in peace, quietly.
+function stillConnected(): boolean {
+  try {
+    return typeof chrome !== "undefined" && !!chrome.runtime?.id;
+  } catch {
+    return false;
+  }
 }
 
 // ── the floating pill (our little status box) ─────────────────
@@ -64,19 +81,6 @@ function updatePill(text: string) {
 function removePill() {
   pill?.remove();
   pill = null;
-}
-
-// ── ghost detector ─────────────────────────────────────────────
-// When you reload the extension, any x.com tab that was already
-// open keeps running the OLD script — a ghost. Ghostes can't talk
-// to the extension anymore, and calling it throws scary red
-// errors. This detector lets ghosts rest in peace, quietly.
-function stillConnected(): boolean {
-  try {
-    return typeof chrome !== "undefined" && !!chrome.runtime?.id;
-  } catch {
-    return false;
-  }
 }
 
 // ── 1. listen for captured pages from the hook ────────────────
@@ -122,47 +126,42 @@ window.addEventListener("message", (event) => {
   }
 });
 
-// ── the scroll fix, version 2 ─────────────────────────────────
-// X's page does not scroll with "window". It scrolls inside some
-// inner container — and guessing which one failed, so now we
-// SEARCH the page for the biggest genuinely scrollable container,
-// remember it, and scroll that.
-let cachedScroller: HTMLElement | null | undefined;
-
+// ── the scroller — learned from battle-tested X scrapers ───────
+// X's page does not scroll with "window" (usually). The reliable
+// way to find the REAL scroller: start from an actual tweet on the
+// page and climb UP the family tree until we meet the first
+// element that truly scrolls. That element is X's scroll engine.
+// Only if nothing is found do we fall back to the window.
 function findTheRealScroller(): HTMLElement | null {
-  // remember our find — the page skeleton rarely changes
-  if (cachedScroller !== undefined) return cachedScroller;
-
-  let best: HTMLElement | null = null;
-  let bestHeight = 0;
-
-  const candidates = document.querySelectorAll<HTMLElement>("main, div");
-  for (const el of candidates) {
-    if (el.scrollHeight <= el.clientHeight + 100) continue; // not scrollable
-    const style = window.getComputedStyle(el);
-    if (style.overflowY !== "auto" && style.overflowY !== "scroll") continue;
-    if (el.scrollHeight > bestHeight) {
-      best = el;
-      bestHeight = el.scrollHeight;
-    }
-  }
-
-  cachedScroller = best;
-  console.log(
-    best
-      ? `[EchoMark] 📜 found the real scroller (${bestHeight}px tall)`
-      : "[EchoMark] 📜 no inner scroller found — will use window"
+  const tweets = document.querySelectorAll<HTMLElement>(
+    'article, li div[data-testid="cellInnerDiv"], li'
   );
-  return best;
+  if (tweets.length === 0) return null;
+
+  // probe from a tweet in the MIDDLE of the page (avoids edge cases)
+  const probe = tweets[Math.floor(tweets.length / 2)];
+  let el: HTMLElement | null = probe?.parentElement ?? null;
+
+  while (el && el !== document.body) {
+    const style = window.getComputedStyle(el);
+    if (style.overflowY === "auto" || style.overflowY === "scroll") {
+      if (el.clientHeight > 0) return el; // found the scroll engine
+    }
+    el = el.parentElement;
+  }
+  return null; // no inner scroller — the window will do
 }
 
 function scrollDown() {
   const scroller = findTheRealScroller();
-  if (scroller) scroller.scrollTop = scroller.scrollHeight;
-  else window.scrollTo(0, document.body.scrollHeight);
+  if (scroller) {
+    scroller.scrollBy({ top: 1200, behavior: "smooth" });
+  } else {
+    window.scrollBy({ top: 1200, behavior: "smooth" });
+  }
 }
 
-// ── 2. scroll politely until X says "that's everything" ───────
+// ── 2. the sync session ────────────────────────────────────────
 async function syncBookmarksPage() {
   if (syncing || !onBookmarksPage()) return;
   syncing = true;
@@ -170,7 +169,9 @@ async function syncBookmarksPage() {
   capturedTotal = 0;
   lastBatchAt = 0;
   updatePill("EchoMark: syncing your saves…");
-  console.log("[EchoMark] 🔄 sync started — scrolling the page to ask X for more");
+
+  const which = findTheRealScroller() ? "inner scroll container" : "window";
+  console.log(`[EchoMark] 🔄 sync started — scrolling X's ${which}`);
   const startedAt = Date.now();
 
   for (let page = 0; page < SETTINGS.syncMaxPages; page++) {
@@ -179,11 +180,24 @@ async function syncBookmarksPage() {
     await sleep(SETTINGS.syncPauseMs);
 
     // stop: X sent two pages in a row with nothing new
-    if (emptyPagesInARow >= 2) break;
+    if (emptyPagesInRow() >= 2) break;
     // stop: no traffic at all for a while — the page has ended
     if (lastBatchAt > 0 && Date.now() - lastBatchAt > SETTINGS.syncPauseMs * 3) break;
     // stop: never sync forever (safety cap)
     if (Date.now() - startedAt > SETTINGS.syncMaxMinutes * 60_000) break;
+    // stop: user clicked away (e.g. to the Likes tab) — never chase
+    if (!onBookmarksPage()) break;
+  }
+
+  // stamp that a FULL session finished. This is the key the
+  // auto-trigger checks — NOT the capture stamp. (The old bug:
+  // the background stamped "synced!" on every arriving page, so
+  // the auto-trigger always believed a sync just happened and
+  // never started scrolling. Full sessions only, from now on.)
+  try {
+    chrome.storage.local.set({ echomarkLastFullSync: Date.now() });
+  } catch {
+    /* ghost — ignore */
   }
 
   if (capturedTotal === 0) {
@@ -197,10 +211,15 @@ async function syncBookmarksPage() {
   syncing = false;
 }
 
+function emptyPagesInRow(): number {
+  return emptyPagesInARow;
+}
+
 // ── 3. x.com is a single-page app: clicking around does NOT ───
 // ──    reload the page. So we check the address periodically. ─
-//    (and if we've become a ghost after an extension reload,
-//     we stop the clock and leave the page alone)
+//    A full scroll-session runs only if none finished recently.
+//    (Data that arrives by itself — like X's automatic first
+//    page — no longer counts as "a session happened".)
 const addressWatch = setInterval(() => {
   if (!stillConnected()) {
     clearInterval(addressWatch); // ghost: rest in peace, quietly
@@ -209,10 +228,10 @@ const addressWatch = setInterval(() => {
   }
   if (syncing || !onBookmarksPage()) return;
   try {
-    chrome.storage.local.get(["echomarkLastSync"], (saved: any) => {
-      const lastSync = saved.echomarkLastSync ?? 0;
-      // sync if never synced, or if it's been over an hour
-      if (lastSync === 0 || Date.now() - lastSync > ONE_HOUR_MS) {
+    chrome.storage.local.get(["echomarkLastFullSync"], (saved: any) => {
+      const lastFullSync = saved.echomarkLastFullSync ?? 0;
+      // scroll-sync if no session ever finished, or it's been over an hour
+      if (lastFullSync === 0 || Date.now() - lastFullSync > ONE_HOUR_MS) {
         syncBookmarksPage();
       }
     });

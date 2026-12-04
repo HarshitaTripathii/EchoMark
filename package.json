@@ -1,6 +1,6 @@
 {
   "name": "echomark",
-  "version": "0.2.4",
+  "version": "0.3.0",
   "description": "Your saves echo back — an X (Twitter) companion that reminds you what you already saved while you scroll.",
   "private": true,
   "type": "module",
