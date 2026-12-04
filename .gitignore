@@ -1,0 +1,4 @@
+# things git should never save
+node_modules/
+dist/
+*.log

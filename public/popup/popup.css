@@ -1,0 +1,59 @@
+/* EchoMark popup — styled to feel at home on X's dark theme */
+
+body {
+  width: 300px;
+  margin: 0;
+  padding: 16px;
+  background: #15202b;         /* X's dark navy */
+  color: #e7e9ea;              /* X's off-white text */
+  font-family: system-ui, sans-serif;
+}
+
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.logo {
+  font-size: 20px;
+  font-weight: 800;
+}
+
+.version {
+  font-size: 12px;
+  color: #1d9bf0;              /* X blue */
+  background: #1d9bf01a;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.tagline {
+  color: #8899a6;             /* X's grey text */
+  font-size: 13px;
+  margin: 4px 0 14px;
+}
+
+.box {
+  background: #1e2732;
+  border-radius: 12px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+}
+
+.label {
+  font-size: 11px;
+  color: #8899a6;
+  margin-bottom: 4px;
+}
+
+.value {
+  font-size: 13px;
+}
+
+footer {
+  margin-top: 12px;
+  font-size: 11px;
+  color: #5b7083;
+  text-align: center;
+}

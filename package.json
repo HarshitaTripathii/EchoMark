@@ -1,0 +1,14 @@
+{
+  "name": "echomark",
+  "version": "0.1.0",
+  "description": "Your saves echo back — an X (Twitter) companion that reminds you what you already saved while you scroll.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "bun scripts/build.ts",
+    "icons": "bun scripts/make-icons.ts"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.3.9"
+  }
+}
