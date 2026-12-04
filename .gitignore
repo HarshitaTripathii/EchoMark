@@ -2,3 +2,7 @@
 node_modules/
 dist/
 *.log
+
+# the shareable packages (rebuilt every time, never stored in git)
+*.zip
+*.tar.gz

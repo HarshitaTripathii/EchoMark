@@ -53,3 +53,7 @@ for (const job of jobs) {
 console.log("\n[build] DONE ✅");
 console.log("[build] Next: open chrome://extensions → Developer mode ON →");
 console.log("[build] 'Load unpacked' → choose the folder: echomark/dist");
+
+// 4. wrap the finished dist into echomark-dist.zip for easy carrying
+import { makeZip } from "./package";
+makeZip();
