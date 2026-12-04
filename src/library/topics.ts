@@ -44,7 +44,10 @@ const STOPWORDS = new Set([
 ]);
 
 // ── step 1 & 2: pull clean words from a tweet's text ───────────
-function extractWords(text: string): string[] {
+// (shared: the Brain uses it to build topics, the Watcher uses it
+//  to understand what you're reading right now — same filter,
+//  so both sides speak the same language)
+export function extractWords(text: string): string[] {
   return text
     .toLowerCase()
     .replace(/https?:\/\/\S+/g, " ") // kill links — they carry no topic
@@ -74,7 +77,12 @@ function mergePlurals(map: Map<string, Set<string>>) {
 }
 
 // ── the main dish ──────────────────────────────────────────────
-export async function buildTopics(): Promise<Topic[]> {
+// minTweets and limit can be overridden: the popup wants small
+// friendly topics, the toast gate wants only serious ones.
+export async function buildTopics(
+  minTweets: number = SETTINGS.topicMinTweetsForDisplay,
+  limit: number = SETTINGS.topicsShownInPopup
+): Promise<Topic[]> {
   const allTweets = await db.saves.toArray();
 
   // word → which tweets mention it; author → which tweets are theirs
@@ -99,10 +107,7 @@ export async function buildTopics(): Promise<Topic[]> {
 
   mergePlurals(wordMap);
 
-  // a word/author becomes a TOPIC once enough saves mention it.
-  // (uses the display threshold — the toast gate is stricter)
-  const minTweets = SETTINGS.topicMinTweetsForDisplay;
-
+  // a word/author becomes a TOPIC once enough saves mention it
   const topics: Topic[] = [];
 
   for (const [word, ids] of wordMap) {
@@ -116,7 +121,7 @@ export async function buildTopics(): Promise<Topic[]> {
     }
   }
 
-  // biggest topics first, and only the top few fit in the popup
+  // biggest topics first, and only the top few
   topics.sort((a, b) => b.count - a.count);
-  return topics.slice(0, SETTINGS.topicsShownInPopup);
+  return topics.slice(0, limit);
 }

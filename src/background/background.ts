@@ -10,7 +10,7 @@
 import { SETTINGS } from "../settings";
 import { db } from "../library/db";
 import { parseBookmarksJson, SavedTweet } from "../library/parse";
-import { buildTopics } from "../library/topics";
+import { buildTopics, extractWords } from "../library/topics";
 
 chrome.runtime.onInstalled.addListener((details) => {
   const reason = details.reason; // "install" or "update"
@@ -46,8 +46,71 @@ chrome.runtime.onMessage.addListener((message: any, _sender, sendResponse) => {
   // "what are my topics?" (the popup asks this — Milestone 3)
   if (message === "get-topics") {
     (async () => {
-      const topics = await buildTopics();
+      const topics = await buildTopics(); // friendly defaults
       sendResponse(topics);
+    })();
+    return true;
+  }
+
+  // "what is the user reading right now?" (the Watcher asks this)
+  // Runs YOUR matching rule: how much of this current post's words
+  // echo one of your saved topics ("more than half related").
+  if (message?.kind === "analyze-tweet") {
+    (async () => {
+      const text: string = message.text ?? "";
+      const handle: string = (message.handle ?? "").toLowerCase();
+      const tweetWords = new Set(extractWords(text));
+
+      // only SERIOUS topics qualify (the strict toast threshold)
+      const topics = await buildTopics(SETTINGS.minSavesPerTopic, 50);
+
+      const matches: {
+        keyword: string;
+        kind: string;
+        strength: number;
+        count: number;
+      }[] = [];
+
+      for (const topic of topics) {
+        // an author you save a lot — reading their post counts as a match
+        if (topic.kind === "author") {
+          if (handle && handle === topic.keyword) {
+            matches.push({ keyword: topic.keyword, kind: "author", strength: 60, count: topic.count });
+          }
+          continue;
+        }
+
+        // build the topic's combined vocabulary from its member saves
+        const memberTweets = await db.saves.bulkGet(topic.tweetIds);
+        const topicWords = new Set<string>();
+        for (const member of memberTweets) {
+          if (!member) continue;
+          for (const word of extractWords(member.text)) topicWords.add(word);
+        }
+
+        // YOUR rule: how much of the current post belongs to this topic
+        if (tweetWords.size === 0) continue;
+        let hits = 0;
+        for (const word of tweetWords) {
+          if (topicWords.has(word)) hits++;
+        }
+        const strength = Math.round((hits / tweetWords.size) * 100);
+
+        if (strength >= SETTINGS.matchStrengthPercent) {
+          matches.push({ keyword: topic.keyword, kind: "word", strength, count: topic.count });
+        }
+      }
+
+      matches.sort((a, b) => b.strength - a.strength);
+
+      console.log(
+        `[EchoMark] 📖 reading moment — ${matches.length} topic match(es)` +
+          (matches.length
+            ? ": " + matches.map((m) => `${m.kind === "author" ? "@" : ""}${m.keyword} ${m.strength}% (${m.count} saves)`).join(", ")
+            : "")
+      );
+
+      sendResponse({ matches });
     })();
     return true;
   }

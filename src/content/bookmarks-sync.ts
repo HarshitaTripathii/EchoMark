@@ -28,7 +28,8 @@ let emptyPagesInARow = 0;
 let capturedTotal = 0;
 let lastBatchAt = 0;
 
-function onBookmarksPage(): boolean {
+// used by other content modules too
+export function onBookmarksPage(): boolean {
   return BOOKMARKS_PATTERN.test(location.pathname);
 }
 
@@ -41,7 +42,8 @@ function sleep(ms: number): Promise<void> {
 // open keeps running the OLD script — a ghost. Ghosts can't talk
 // to the extension anymore and would throw scary red errors.
 // This detector lets ghosts rest in peace, quietly.
-function stillConnected(): boolean {
+// used by other content modules too
+export function stillConnected(): boolean {
   try {
     return typeof chrome !== "undefined" && !!chrome.runtime?.id;
   } catch {
