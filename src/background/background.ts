@@ -10,6 +10,7 @@
 import { SETTINGS } from "../settings";
 import { db } from "../library/db";
 import { parseBookmarksJson, SavedTweet } from "../library/parse";
+import { buildTopics } from "../library/topics";
 
 chrome.runtime.onInstalled.addListener((details) => {
   const reason = details.reason; // "install" or "update"
@@ -38,6 +39,15 @@ chrome.runtime.onMessage.addListener((message: any, _sender, sendResponse) => {
       const count = await db.saves.count();
       const saved = await chrome.storage.local.get(["echomarkLastSync"]);
       sendResponse({ count, lastSyncAt: saved.echomarkLastSync ?? null });
+    })();
+    return true;
+  }
+
+  // "what are my topics?" (the popup asks this — Milestone 3)
+  if (message === "get-topics") {
+    (async () => {
+      const topics = await buildTopics();
+      sendResponse(topics);
     })();
     return true;
   }

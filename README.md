@@ -13,7 +13,7 @@ One toast per topic. Max 3 per session. Never irritating.
 ## Status (our build diary)
 
 - [x] Milestone 1 — Skeleton (loads in Chrome, popup works)
-- [ ] Milestone 2 — The Library (reads your saved posts, quietly)
+- [x] Milestone 2 — The Library (reads your saved posts, quietly)
 - [ ] Milestone 3 — The Brain (groups saves into topics)
 - [ ] Milestone 4 — The Watcher (notices when you pause & read)
 - [ ] Milestone 5 — The Toast (the full moment)

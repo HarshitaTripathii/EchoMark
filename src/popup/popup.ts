@@ -39,4 +39,24 @@ syncButton?.addEventListener("click", () => {
   chrome.tabs.create({ url: "https://x.com/i/bookmarks" });
 });
 
-console.log("[EchoMark] popup opened — Milestone 2 is alive.");
+// 4. Ask the Brain for our topics (Milestone 3).
+chrome.runtime.sendMessage("get-topics", (topics: any[]) => {
+  const chips = document.getElementById("topics");
+  if (!chips) return;
+
+  if (!topics || topics.length === 0) {
+    chips.innerHTML = '<div class="hint">No big topics yet — saves a few posts on the same subject.</div>';
+    return;
+  }
+
+  chips.innerHTML = "";
+  for (const topic of topics) {
+    const chip = document.createElement("span");
+    chip.className = "chip";
+    const prefix = topic.kind === "author" ? "@" : "";
+    chip.textContent = `${prefix}${topic.keyword} ×${topic.count}`;
+    chips.appendChild(chip);
+  }
+});
+
+console.log("[EchoMark] popup opened — Milestone 3 is alive.");

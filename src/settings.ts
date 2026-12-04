@@ -41,4 +41,12 @@ export const SETTINGS = {
   // how often we check "are we on the bookmarks page?"
   // (x.com doesn't reload when you click around, so we watch)
   syncCheckEveryMs: 3000,
+
+  // ── The Brain (Milestone 3) ─────────────────────────────────
+  // a word must appear in this many saves before it becomes a
+  // topic shown in the popup (the toast gate is stricter, above)
+  topicMinTweetsForDisplay: 2,
+
+  // how many topic chips fit in the popup
+  topicsShownInPopup: 10,
 };
