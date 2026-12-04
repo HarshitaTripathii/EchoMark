@@ -30,6 +30,7 @@ cpSync(PUBLIC_DIR, DIST_DIR, { recursive: true });
 const jobs = [
   { in: path.join(SRC_DIR, "background/background.ts"), out: DIST_DIR, as: "background.js" },
   { in: path.join(SRC_DIR, "content/watcher.ts"), out: DIST_DIR, as: "content.js" },
+  { in: path.join(SRC_DIR, "content/page-hook.ts"), out: DIST_DIR, as: "page-hook.js" },
   { in: path.join(SRC_DIR, "popup/popup.ts"), out: path.join(DIST_DIR, "popup"), as: "popup.js" },
 ];
 

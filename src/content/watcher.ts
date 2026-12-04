@@ -1,16 +1,16 @@
 // ─────────────────────────────────────────────────────────────
-// THE WATCHER — lives inside the x.com page itself.
+// THE WATCHER — lives inside the x.com page (ISOLATED world,
+// a private room where page scripts can't touch us).
 //
-// Milestone 1 job: prove that it arrived safely.
-// (You can see these messages by opening x.com and
-//  pressing F12 → Console tab.)
+// Milestone 1 job: say hello.
+// Milestone 2 job: wake up the bookmarks sync, which listens to
+// the page hook and builds your Library.
 //
-// Real watching (pauses, reading detection, keywords)
-// starts in Milestone 4. Until then: total silence.
+// Real "reading detection" still waits for Milestone 4.
 // ─────────────────────────────────────────────────────────────
 
 import { SETTINGS } from "../settings";
+import "./bookmarks-sync"; // wakes itself up — it listens on its own
 
-console.log("[EchoMark] 👀 Watcher is alive on this X page (Milestone 1).");
-console.log("[EchoMark] Tuning panel it will one day obey:", SETTINGS);
-console.log("[EchoMark] For now: no watching, no toasts. Just saying hello.");
+console.log("[EchoMark] 👀 Watcher is alive on this X page.");
+console.log("[EchoMark] Tuning panel it obeys:", SETTINGS);

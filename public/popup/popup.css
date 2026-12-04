@@ -51,6 +51,29 @@ header {
   font-size: 13px;
 }
 
+.hint {
+  font-size: 11px;
+  color: #5b7083;
+  margin-top: 4px;
+}
+
+button {
+  margin-top: 10px;
+  width: 100%;
+  padding: 8px 0;
+  border: none;
+  border-radius: 999px;
+  background: #1d9bf0;
+  color: white;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+button:hover {
+  background: #1a8cd8;
+}
+
 footer {
   margin-top: 12px;
   font-size: 11px;

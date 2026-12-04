@@ -28,4 +28,16 @@ export const SETTINGS = {
 
   // how long a toast stays on screen before walking away
   toastLifetimeSeconds: 8,
+
+  // ── The Library sync (Milestone 2) ────────────────────────
+  // how fast we auto-scroll the bookmarks page (be gentle with X)
+  syncPauseMs: 1500,
+
+  // hard safety caps so a sync can never run forever
+  syncMaxPages: 40,
+  syncMaxMinutes: 5,
+
+  // how often we check "are we on the bookmarks page?"
+  // (x.com doesn't reload when you click around, so we watch)
+  syncCheckEveryMs: 3000,
 };
