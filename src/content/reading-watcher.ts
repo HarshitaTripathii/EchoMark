@@ -1,5 +1,5 @@
 // ─────────────────────────────────────────────────────────────
-// THE READING WATCHER — Milestone 4.
+// THE READING WATCHER — the silence between toasts.
 //
 // It quietly waits for the one true signal of interest:
 // YOU STOPPED SCROLLING. A stopped feed means reading eyes.
@@ -7,8 +7,8 @@
 // When you pause on a post for readingPauseSeconds:
 //   1. find the post nearest the center of your screen
 //   2. read its text and author
-//   3. ask the background brain: "is this a topic they save?"
-//   4. show a small debug readout (the real toast is Milestone 5)
+//   3. ask the brain: "is this a topic they save?" (the 50% rule)
+//   4. if the brain says yes → offer it to the Toast (Milestone 5)
 //
 // It never speaks while you scroll. Silence while moving,
 // attention only while still. That is the whole philosophy.
@@ -16,11 +16,10 @@
 
 import { SETTINGS } from "../settings";
 import { onBookmarksPage, stillConnected } from "./bookmarks-sync";
+import { tryToast } from "./toaster";
 
 let lastScrollAt = Date.now(); // "recently moved" stamp
 let lastAnalyzedId: string | null = null; // don't analyze the same post twice
-let debugPill: HTMLDivElement | null = null;
-let debugPillTimer: number | undefined;
 
 // ── 1. feel every scroll (even inside X's inner scroller) ─────
 // scroll events don't bubble up to the window normally — but they
@@ -30,7 +29,6 @@ window.addEventListener(
   () => {
     lastScrollAt = Date.now();
     lastAnalyzedId = null; // movement = a fresh reading pause can begin
-    removeDebugPill(); // reading interrupted — hide the readout
   },
   true // capture: catches scrolls from inner containers too
 );
@@ -70,40 +68,7 @@ function findCenterTweet(): { id: string; handle: string; text: string } | null 
   };
 }
 
-// ── 3. the debug readout (bottom-left, gray, humble) ───────────
-function showDebugPill(text: string) {
-  removeDebugPill();
-  debugPill = document.createElement("div");
-  debugPill.textContent = text;
-  Object.assign(debugPill.style, {
-    position: "fixed",
-    bottom: "16px",
-    left: "16px",
-    zIndex: "9999",
-    background: "#15202b",
-    color: "#8899a6",
-    border: "1px solid #5b7083",
-    borderRadius: "12px",
-    padding: "8px 12px",
-    font: "12px system-ui, sans-serif",
-    boxShadow: "0 4px 12px rgba(0,0,0,0.4)",
-    maxWidth: "300px",
-  } satisfies Partial<CSSStyleDeclaration>);
-  document.body.appendChild(debugPill);
-
-  debugPillTimer = window.setTimeout(removeDebugPill, SETTINGS.toastLifetimeSeconds * 1000);
-}
-
-function removeDebugPill() {
-  if (debugPillTimer) {
-    clearTimeout(debugPillTimer);
-    debugPillTimer = undefined;
-  }
-  debugPill?.remove();
-  debugPill = null;
-}
-
-// ── 4. the analysis: ask the brain about this post ────────────
+// ── 3. the analysis: ask the brain about this post ────────────
 function analyzeReadingMoment(tweet: { id: string; handle: string; text: string }) {
   console.log("[EchoMark] 👓 reading moment — asking the brain about this post…");
 
@@ -115,13 +80,13 @@ function analyzeReadingMoment(tweet: { id: string; handle: string; text: string 
         const matches = reply.matches ?? [];
 
         if (matches.length === 0) {
-          showDebugPill("📖 read a post — no strong match in your saves");
+          // silence is the polite response to "no match"
+          console.log("[EchoMark] no strong match — staying quiet");
           return;
         }
 
-        const top = matches[0];
-        const prefix = top.kind === "author" ? "@" : "";
-        showDebugPill(`📖 ${prefix}${top.keyword} — ${top.strength}% match · you have ${top.count} saves on this`);
+        console.log("[EchoMark] match found — offering it to the Toast");
+        tryToast(matches);
       }
     );
   } catch {
@@ -129,7 +94,7 @@ function analyzeReadingMoment(tweet: { id: string; handle: string; text: string 
   }
 }
 
-// ── 5. the heartbeat: once a second, check "are they reading?" ─
+// ── 4. the heartbeat: once a second, check "are they reading?" ─
 setInterval(() => {
   if (!stillConnected()) return; // ghost check
   if (document.visibilityState !== "visible") return; // tab in background

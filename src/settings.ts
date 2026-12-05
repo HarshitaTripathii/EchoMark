@@ -49,4 +49,11 @@ export const SETTINGS = {
 
   // how many topic chips fit in the popup
   topicsShownInPopup: 10,
+
+  // ── The Toast quieting (Milestone 5) ────────────────────────
+  // if the user IGNORES a topic's toast, it sleeps this long (hours)
+  quietAfterIgnoreHours: 24,
+
+  // if the user CLICKS the toast, the reminder worked — long sleep (days)
+  quietAfterClickDays: 7,
 };

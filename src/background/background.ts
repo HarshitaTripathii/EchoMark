@@ -115,6 +115,78 @@ chrome.runtime.onMessage.addListener((message: any, _sender, sendResponse) => {
     return true;
   }
 
+  // ── THE TOAST GATES (Milestone 5) ──────────────────────────
+  // The Toast asks "may I speak about this topic?" The brain holds
+  // the long-term quiet map; ignoring sleeps a topic for a day,
+  // clicking sleeps it for a week. The reminder that WORKED gets
+  // rewarded with silence.
+
+  if (message?.kind === "toast-request") {
+    (async () => {
+      const key = `${message.kindOf}:${message.topic}`;
+      const saved: any = await chrome.storage.local.get(["echomarkQuiet", "echomarkLastToastAt"]);
+      const quiet: Record<string, number> = saved.echomarkQuiet ?? {};
+      const now = Date.now();
+
+      // gate: is this topic sleeping? (clicked recently, or ignored recently)
+      if ((quiet[key] ?? 0) > now) {
+        sendResponse({ allowed: false, reason: "sleeping" });
+        return;
+      }
+
+      // gate: enough time since ANY toast? (global politeness gap)
+      const lastToastAt: number = saved.echomarkLastToastAt ?? 0;
+      if (now - lastToastAt < SETTINGS.minGapBetweenToastsMinutes * 60_000) {
+        sendResponse({ allowed: false, reason: "gap" });
+        return;
+      }
+
+      // approved — assume IGNORED for now: the topic sleeps 24h.
+      // (if the user clicks the toast, "toast-clicked" extends it to 7 days)
+      quiet[key] = now + SETTINGS.quietAfterIgnoreHours * 3_600_000;
+      await chrome.storage.local.set({ echomarkQuiet: quiet, echomarkLastToastAt: now });
+      console.log(`[EchoMark] 🔔 toast approved: ${key} (sleeps ${SETTINGS.quietAfterIgnoreHours}h unless clicked)`);
+      sendResponse({ allowed: true });
+    })();
+    return true;
+  }
+
+  // the user CLICKED the toast — the reminder worked. Reward: long silence.
+  if (message?.kind === "toast-clicked") {
+    (async () => {
+      const key = `${message.kindOf}:${message.topic}`;
+      const saved: any = await chrome.storage.local.get(["echomarkQuiet"]);
+      const quiet: Record<string, number> = saved.echomarkQuiet ?? {};
+      quiet[key] = Date.now() + SETTINGS.quietAfterClickDays * 86_400_000;
+      await chrome.storage.local.set({ echomarkQuiet: quiet });
+      console.log(`[EchoMark] 🔔 topic ${key} was VISITED — sleeping ${SETTINGS.quietAfterClickDays} days`);
+      sendResponse(true);
+    })();
+    return true;
+  }
+
+  // the saves page asks: "show me this topic's posts" (the toast click)
+  if (message?.kind === "get-topic-tweets") {
+    (async () => {
+      const topics = await buildTopics(SETTINGS.minSavesPerTopic, 100);
+      const topic = topics.find(
+        (t) => t.keyword === message.topic && t.kind === message.kindOf
+      );
+      if (!topic) {
+        sendResponse({ tweets: [] });
+        return;
+      }
+      const records = (await db.saves.bulkGet(topic.tweetIds)).filter(
+        (r) => r !== undefined
+      );
+      // newest saves first
+      records.sort((a, b) => (b.savedAt ?? 0) - (a.savedAt ?? 0));
+      console.log(`[EchoMark] saves page: ${records.length} posts for ${message.kindOf}:${message.topic}`);
+      sendResponse({ tweets: records });
+    })();
+    return true;
+  }
+
   // a page of bookmarks arrived from the watcher
   if (message?.kind === "bookmarks-response") {
     (async () => {

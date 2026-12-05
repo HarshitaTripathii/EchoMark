@@ -11,7 +11,8 @@
 
 import { SETTINGS } from "../settings";
 import "./bookmarks-sync"; // wakes itself up — it listens on its own
-import "./reading-watcher"; // Milestone 4: also wakes itself up
+import "./reading-watcher"; // Milestone 4: detects reading moments
+import "./toaster"; // imported by reading-watcher, kept for clarity
 
 console.log("[EchoMark] 👀 Watcher is alive on this X page.");
 console.log("[EchoMark] Tuning panel it obeys:", SETTINGS);

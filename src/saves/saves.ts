@@ -1,0 +1,63 @@
+// ─────────────────────────────────────────────────────────────
+// The saves page — what the toast opens.
+//
+// "Somebody comes to me and shows me what I have saved."
+// That's this page. No scrolling through X's graveyard —
+// the posts you saved about this exact topic, right here.
+// ─────────────────────────────────────────────────────────────
+
+// read the topic from the address (?topic=aws&kind=word)
+const params = new URLSearchParams(location.search);
+const topic = params.get("topic") ?? "";
+const kind = params.get("kind") ?? "word";
+
+// the page title tells you exactly what you're looking at
+const title = document.getElementById("title");
+if (title) {
+  title.textContent =
+    kind === "author"
+      ? `posts you saved from @${topic}`
+      : `posts you saved about "${topic}"`;
+}
+
+// ask the brain for this topic's saves
+chrome.runtime.sendMessage({ kind: "get-topic-tweets", topic, kindOf: kind }, (reply: any) => {
+  const list = document.getElementById("list");
+  if (!list) return;
+
+  const tweets: any[] = reply?.tweets ?? [];
+
+  if (tweets.length === 0) {
+    const empty = document.createElement("div");
+    empty.className = "empty";
+    empty.textContent = "No saves found for this topic yet.";
+    list.appendChild(empty);
+    return;
+  }
+
+  for (const tweet of tweets) {
+    // each card IS a link — clicking opens the post on X
+    const card = document.createElement("a");
+    card.className = "card";
+    card.href = tweet.url;
+    card.target = "_blank";
+    card.rel = "noopener";
+
+    const author = document.createElement("div");
+    author.className = "author";
+    author.textContent = `${tweet.authorName} · @${tweet.authorHandle}`;
+
+    const text = document.createElement("div");
+    text.className = "text";
+    text.textContent = tweet.text; // textContent = safe, no HTML surprises
+
+    const meta = document.createElement("div");
+    meta.className = "meta";
+    meta.textContent = `saved on ${new Date(tweet.savedAt).toLocaleDateString()}`;
+
+    card.append(author, text, meta);
+    list.appendChild(card);
+  }
+});
+
+console.log(`[EchoMark] saves page opened for ${kind}:${topic}`);
