@@ -20,6 +20,7 @@ One toast per topic. Max 3 per session. Never irritating.
 - [x] Milestone 6 — The Waterfall + second chance
       (meaning AI → family → literal, priority order; the recall
       handle keeps missed toasts clickable for 60 seconds)
+- [x] Milestone 7 — Two-face popup (ignition card → dashboard)
 
 ## The matching waterfall (priority order)
 

@@ -1,62 +1,84 @@
 // ─────────────────────────────────────────────────────────────
-// The popup — runs when you click the EchoMark icon.
-// Milestone 1 job: show the version + honest status.
-// That's all. Small steps, always working.
+// The popup — a door with two faces.
+//
+//   FACE 1 (first run): the ignition card. One honest button.
+//   FACE 2 (every day): the dashboard. Number, topics, status.
+//
+// The popup's only job: answer "is it working, and is my stuff
+// safe?" in under three seconds. Nothing else lives here.
 // ─────────────────────────────────────────────────────────────
 
-// 1. Show our version number (from manifest.json)
+// 1. stamp the version on whichever face is showing
 const manifest = chrome.runtime.getManifest();
-const versionBox = document.getElementById("version");
-if (versionBox) versionBox.textContent = "v" + manifest.version;
+for (const id of ["version-start", "version-home"]) {
+  const box = document.getElementById(id);
+  if (box) box.textContent = "v" + manifest.version;
+}
 
-// 2. Ask the background brain how big the Library is.
+const faceStart = document.getElementById("face-start");
+const faceHome = document.getElementById("face-home");
+
+// 2. ask the brain how big the Library is — that decides the face
 chrome.runtime.sendMessage("get-library", (library: any) => {
-  const statusBox = document.getElementById("library-status");
-  const hintBox = document.getElementById("library-hint");
-  if (!statusBox) return;
+  const count = library?.count ?? 0;
 
-  if (!library || typeof library.count !== "number") {
-    statusBox.textContent = "Library is empty. Build it below ↓";
+  // ── FACE 1: no library yet — show the ignition card ──
+  if (count === 0) {
+    if (faceStart) faceStart.style.display = "block";
+    if (faceHome) faceHome.style.display = "none";
+
+    const start = document.getElementById("start");
+    start?.addEventListener("click", () => {
+      // the ignition: open the saves page; EchoMark's sync pill
+      // takes over from there — no other step exists
+      chrome.tabs.create({ url: "https://x.com/i/bookmarks" });
+      if (start) start.textContent = "Opening your saves…";
+    });
     return;
   }
 
-  statusBox.textContent =
-    library.count === 0
-      ? "Library is empty. Build it below ↓"
-      : `Built. ${library.count} saved posts found.`;
+  // ── FACE 2: library exists — show the dashboard ──
+  if (faceStart) faceStart.style.display = "none";
+  if (faceHome) faceHome.style.display = "block";
 
-  if (hintBox && library.lastSyncAt) {
-    const when = new Date(library.lastSyncAt).toLocaleString();
-    hintBox.textContent = `Last synced: ${when}`;
-  }
-});
-
-// 3. "Build my Library now" → opens your bookmarks page.
-//    EchoMark takes over from there: it scrolls, captures and
-//    counts — you'll see a small progress pill on the page.
-const syncButton = document.getElementById("sync-now");
-syncButton?.addEventListener("click", () => {
-  chrome.tabs.create({ url: "https://x.com/i/bookmarks" });
-});
-
-// 4. Ask the Brain for our topics (Milestone 3).
-chrome.runtime.sendMessage("get-topics", (topics: any[]) => {
-  const chips = document.getElementById("topics");
-  if (!chips) return;
-
-  if (!topics || topics.length === 0) {
-    chips.innerHTML = '<div class="hint">No big topics yet — saves a few posts on the same subject.</div>';
-    return;
+  // the number + when it was last seen
+  const line = document.getElementById("library-line");
+  if (line) {
+    const ago = library?.lastSyncAt ? timeAgo(library.lastSyncAt) : "just now";
+    line.textContent = `📚 ${count} saved posts · synced ${ago}`;
   }
 
-  chips.innerHTML = "";
-  for (const topic of topics) {
-    const chip = document.createElement("span");
-    chip.className = "chip";
-    const prefix = topic.kind === "author" ? "@" : "";
-    chip.textContent = `${prefix}${topic.keyword} ×${topic.count}`;
-    chips.appendChild(chip);
-  }
+  // the topic chips
+  chrome.runtime.sendMessage("get-topics", (topics: any[]) => {
+    const chips = document.getElementById("topics");
+    if (!chips) return;
+
+    if (!topics || topics.length === 0) {
+      const hint = document.createElement("div");
+      hint.className = "hint";
+      hint.textContent = "Save a few posts on the same subject and your topics appear here.";
+      chips.appendChild(hint);
+      return;
+    }
+
+    for (const topic of topics) {
+      const chip = document.createElement("span");
+      chip.className = "chip";
+      const prefix = topic.kind === "author" ? "@" : "";
+      chip.textContent = `${prefix}${topic.keyword} ×${topic.count}`;
+      chips.appendChild(chip);
+    }
+  });
 });
 
-console.log("[EchoMark] popup opened — Milestone 3 is alive.");
+// 3. a tiny human clock: "2h ago" instead of a raw timestamp
+function timeAgo(timestamp: number): string {
+  const minutes = Math.floor((Date.now() - timestamp) / 60_000);
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes}m ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h ago`;
+  return `${Math.floor(hours / 24)}d ago`;
+}
+
+console.log("[EchoMark] popup opened — two faces, one door.");

@@ -1,11 +1,14 @@
-/* EchoMark popup — styled to feel at home on X's dark theme */
+/* EchoMark popup — two faces, one door.
+   Face 1: the ignition card (one honest button).
+   Face 2: the dashboard (number, topics, one status line).
+   Nothing else. A glance, not a brochure. */
 
 body {
   width: 300px;
   margin: 0;
-  padding: 16px;
-  background: #15202b;         /* X's dark navy */
-  color: #e7e9ea;              /* X's off-white text */
+  padding: 18px 16px 12px;
+  background: #15202b; /* X's dark navy */
+  color: #e7e9ea;
   font-family: system-ui, sans-serif;
 }
 
@@ -16,52 +19,66 @@ header {
 }
 
 .logo {
-  font-size: 20px;
+  font-size: 22px;
   font-weight: 800;
 }
 
 .version {
-  font-size: 12px;
-  color: #1d9bf0;              /* X blue */
-  background: #1d9bf01a;
-  padding: 2px 8px;
-  border-radius: 999px;
+  font-size: 11px;
+  color: #5b7083;
 }
 
 .tagline {
-  color: #8899a6;             /* X's grey text */
-  font-size: 13px;
-  margin: 4px 0 14px;
+  color: #1d9bf0; /* X blue */
+  font-size: 14px;
+  font-weight: 600;
+  margin: 4px 0 0;
 }
 
-.box {
-  background: #1e2732;
-  border-radius: 12px;
-  padding: 10px 12px;
-  margin-bottom: 10px;
-}
+/* ── FACE 1: ignition ─────────────────────────────────── */
 
-.label {
-  font-size: 11px;
+.about {
   color: #8899a6;
-  margin-bottom: 4px;
-}
-
-.value {
   font-size: 13px;
+  line-height: 1.5;
+  margin: 10px 0 18px;
 }
 
-.hint {
-  font-size: 11px;
+button {
+  width: 100%;
+  padding: 12px 0;
+  border: none;
+  border-radius: 999px;
+  background: #1d9bf0;
+  color: white;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+button:hover {
+  background: #1a8cd8;
+}
+
+.promise {
+  margin-top: 8px;
+  text-align: center;
   color: #5b7083;
-  margin-top: 4px;
+  font-size: 11px;
 }
 
-/* topic chips (Milestone 3) */
+/* ── FACE 2: dashboard ────────────────────────────────── */
+
+.stats {
+  font-size: 15px;
+  margin: 8px 0 10px;
+}
+
 .chips {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+  margin-bottom: 14px;
 }
 
 .chip {
@@ -72,25 +89,24 @@ header {
   font-size: 12px;
 }
 
-button {
-  margin-top: 10px;
-  width: 100%;
-  padding: 8px 0;
-  border: none;
-  border-radius: 999px;
-  background: #1d9bf0;
-  color: white;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
+.hint {
+  color: #5b7083;
+  font-size: 12px;
 }
 
-button:hover {
-  background: #1a8cd8;
+.watching {
+  color: #8899a6;
+  font-size: 12px;
+  border-top: 1px solid #2f3336;
+  padding-top: 10px;
 }
+
+/* shared */
 
 footer {
-  margin-top: 12px;
+  margin-top: 18px;
+  border-top: 1px solid #2f3336;
+  padding-top: 10px;
   font-size: 11px;
   color: #5b7083;
   text-align: center;
