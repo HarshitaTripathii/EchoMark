@@ -8,6 +8,9 @@
 // together, even when they share zero words. That is how an EC2
 // post finds your AWS saves with no dictionary at all.
 //
+// NOTE: this file is PLAIN JAVASCRIPT on purpose — it ships as-is
+// (no compiler step). No TypeScript labels allowed here!
+//
 // Everything is local: the library, the engines, the model file.
 // Nothing ever goes to the internet.
 // ─────────────────────────────────────────────────────────────
@@ -20,7 +23,7 @@ env.allowRemoteModels = false;
 env.localModelPath = "/models/"; // our packaged model folder
 env.backends.onnx.wasm.wasmPaths = "/offscreen/ort/"; // our packaged engines
 
-let modelPromise: any = null;
+let modelPromise = null;
 
 async function getModel() {
   if (!modelPromise) {
@@ -32,20 +35,20 @@ async function getModel() {
 }
 
 // the background brain sends texts; we return meaning coordinates
-chrome.runtime.onMessage.addListener((message: any, _sender: any, sendResponse: any) => {
+chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   if (message?.kind !== "embed-offscreen") return false; // not ours — stay silent
 
   (async () => {
     try {
       const extractor = await getModel();
-      const vectors: number[][] = [];
+      const vectors = [];
       for (const text of message.texts) {
         // pooling "mean" + normalize → one clean 384-number coordinate
         const output = await extractor(text, { pooling: "mean", normalize: true });
-        vectors.push(Array.from(output.data as Float32Array));
+        vectors.push(Array.from(output.data));
       }
       sendResponse({ reqId: message.reqId, vectors });
-    } catch (err: any) {
+    } catch (err) {
       modelPromise = null; // allow a fresh attempt later
       console.error("[EchoMark] 🧠 AI room error:", err?.message ?? err);
       sendResponse({ reqId: message.reqId, vectors: null, error: String(err?.message ?? err) });
