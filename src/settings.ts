@@ -22,9 +22,14 @@ export const SETTINGS = {
   // we ever remind anyone about it (1 random save ≠ interest)
   minSavesPerTopic: 3,
 
-  // hard caps so we can NEVER become irritating
-  maxToastsPerSession: 3,
-  minGapBetweenToastsMinutes: 10,
+  // ── ⚡ TESTING MODE — maximum toast frequency while we test ──
+  // LAUNCH VALUES (restore at the 1.0.0 stamp):
+  //   maxToastsPerSession: 3   minGapBetweenToastsMinutes: 10
+  //   quietAfterIgnoreHours: 24   quietAfterClickDays: 7
+  maxToastsPerSession: 50,
+  minGapBetweenToastsMinutes: 0,
+  quietAfterIgnoreHours: 0,
+  quietAfterClickDays: 0,
 
   // how long a toast stays on screen before walking away
   toastLifetimeSeconds: 8,
@@ -58,12 +63,8 @@ export const SETTINGS = {
   // how many topic chips fit in the popup
   topicsShownInPopup: 10,
 
-  // ── The Toast quieting (Milestone 5) ────────────────────────
-  // if the user IGNORES a topic's toast, it sleeps this long (hours)
-  quietAfterIgnoreHours: 24,
-
-  // if the user CLICKS the toast, the reminder worked — long sleep (days)
-  quietAfterClickDays: 7,
+  // (the quieting numbers live in TESTING MODE above —
+  //  launch values are noted right next to them)
 
   // ── Road 3: MEANING v2 (the AI, top priority) ────────────────
   // how close a post must be to the CLOSEST single save in a

@@ -43,7 +43,10 @@ chrome.runtime.sendMessage("get-library", (library: any) => {
         }
       });
 
-      if (start) start.textContent = "Opening your saves…";
+      if (start) {
+        start.textContent = "⚡ Opening your saves…";
+        start.classList.add("loading");
+      }
     });
     return;
   }

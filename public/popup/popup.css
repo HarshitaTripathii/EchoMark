@@ -44,20 +44,35 @@ header {
   margin: 10px 0 18px;
 }
 
+/* the ignition — the beginning of something */
 button {
   width: 100%;
-  padding: 12px 0;
+  padding: 14px 0;
   border: none;
-  border-radius: 999px;
-  background: #1d9bf0;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #1d9bf0 0%, #17c3b2 100%);
   color: white;
   font-size: 15px;
   font-weight: 700;
   cursor: pointer;
+  box-shadow: 0 4px 16px rgba(29, 155, 240, 0.4);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
 
 button:hover {
-  background: #1a8cd8;
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(29, 155, 240, 0.55);
+}
+
+button:active {
+  transform: translateY(0);
+  box-shadow: 0 2px 8px rgba(29, 155, 240, 0.4);
+}
+
+/* pulsing feedback while the ignition opens your saves */
+button.loading {
+  animation: echopulse 1.2s ease-in-out infinite;
+  pointer-events: none;
 }
 
 .promise {

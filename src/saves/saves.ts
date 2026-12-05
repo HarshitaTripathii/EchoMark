@@ -30,13 +30,14 @@ chrome.runtime.sendMessage({ kind: "get-topic-tweets", topic, kindOf: kind }, (r
   if (tweets.length === 0) {
     const empty = document.createElement("div");
     empty.className = "empty";
-    empty.textContent = "No saves found for this topic yet.";
+    empty.textContent =
+      "This topic re-grouped while you were away. Open the EchoMark popup to see your current topics.";
     list.appendChild(empty);
     return;
   }
 
   for (const tweet of tweets) {
-    // each card IS a link — clicking opens the post on X
+    // each card IS a link — clicking anywhere opens the exact post on X
     const card = document.createElement("a");
     card.className = "card";
     card.href = tweet.url;
@@ -51,11 +52,20 @@ chrome.runtime.sendMessage({ kind: "get-topic-tweets", topic, kindOf: kind }, (r
     text.className = "text";
     text.textContent = tweet.text; // textContent = safe, no HTML surprises
 
-    const meta = document.createElement("div");
-    meta.className = "meta";
+    // the bottom row: saved date (left) + a clearly labeled
+    // "Go to post ↗" affordance (right) — never a mystery destination
+    const metaRow = document.createElement("div");
+    metaRow.className = "meta-row";
+
+    const meta = document.createElement("span");
     meta.textContent = `saved on ${new Date(tweet.savedAt).toLocaleDateString()}`;
 
-    card.append(author, text, meta);
+    const goToPost = document.createElement("span");
+    goToPost.className = "goto";
+    goToPost.textContent = "Go to post ↗";
+
+    metaRow.append(meta, goToPost);
+    card.append(author, text, metaRow);
     list.appendChild(card);
   }
 });

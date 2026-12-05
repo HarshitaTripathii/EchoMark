@@ -68,10 +68,25 @@ header {
   word-break: break-word;
 }
 
-.meta {
+.meta-row {
   margin-top: 10px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.meta {
   color: #5b7083;
   font-size: 12px;
+}
+
+/* the clearly labeled destination — never a mystery link */
+.goto {
+  color: #1d9bf0;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
 }
 
 .empty {

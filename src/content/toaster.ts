@@ -1,22 +1,17 @@
 // ─────────────────────────────────────────────────────────────
-// THE TOAST — EchoMark's voice. Now with a second chance.
+// THE TOAST — EchoMark's voice, designed after the best
+// notification anatomy on the internet (Sonner, the toast library
+// behind shadcn/ui and thousands of products).
 //
-// THE WATERFALL PRIORITY (locked): meaning → family → literal.
-// The toast says which road matched, so the user always sees the
-// "why" — honesty builds trust.
+//   • ONE labeled action button — "Go to posts →" — the only
+//     thing that navigates. Never a mystery destination again.
+//   • ✕ close icon — seen and rejected: goes quiet, no parking.
+//   • Click ANYWHERE else (toast body or page) — the toast
+//     collapses back into the 📌 recall handle, its place.
+//   • Slide-in animation, silent always, 8-second lifetime.
 //
-// THE RECALL HANDLE (for busy eyes):
-//   a toast lives 8 seconds; a scrolling user may miss it. So when
-//   a toast dies UNSEEN, a small handle stays — a button with a
-//   horizontal line touching it, wearing a count badge. Click it
-//   and the missed toasts come back. The handle waits one full
-//   minute, then everything goes silent again.
-//
-// Rules of the voice:
-//   • one topic speaks once per session
-//   • the whole toast is the button
-//   • clicking (now or via recall) = the reminder worked → 7-day sleep
-//   • no sound. ever.
+// Frequency lives in src/settings.ts (TESTING MODE right now —
+// maximum frequency while we test; polite numbers return at 1.0).
 // ─────────────────────────────────────────────────────────────
 
 import { SETTINGS } from "../settings";
@@ -38,6 +33,7 @@ let toastEl: HTMLDivElement | null = null;
 let toastTimer: number | undefined;
 let toastClicked = false;
 let currentToast: Match | null = null;
+let outsideListener: ((e: MouseEvent) => void) | null = null;
 
 // the second chance (the recall handle + its list)
 const MISSED_LIMIT = 5;
@@ -76,7 +72,7 @@ export function tryToast(matches: Match[]) {
   const top = matches.find((m) => !toastedThisSession.has(topicKey(m)));
   if (!top) return;
 
-  // ask the brain: is this topic sleeping? has enough time passed? (gate 5)
+  // ask the brain: is this topic sleeping? (gate 5)
   try {
     chrome.runtime.sendMessage(
       { kind: "toast-request", topic: top.keyword, kindOf: top.kind },
@@ -93,30 +89,104 @@ export function tryToast(matches: Match[]) {
   }
 }
 
-// ── the voice itself ──────────────────────────────────────────
+// ── the slide-in animation (injected once, kept tiny) ──────────
+function ensureStyles() {
+  if (document.getElementById("echomark-toast-style")) return;
+  const style = document.createElement("style");
+  style.id = "echomark-toast-style";
+  style.textContent = `
+    @keyframes echomark-enter {
+      from { transform: translateX(28px); opacity: 0; }
+      to   { transform: none;           opacity: 1; }
+    }
+    #echomark-toast { animation: echomark-enter 0.25s ease-out; }
+  `;
+  document.head.appendChild(style);
+}
+
+// ── the voice itself — Sonner anatomy ──────────────────────────
 function showToast(m: Match) {
   removeToast(false); // one voice at a time
+  ensureStyles();
 
   toastClicked = false;
   currentToast = m;
 
   toastEl = document.createElement("div");
+  toastEl.id = "echomark-toast";
 
-  const pin = document.createElement("span");
-  pin.textContent = "📌 ";
-  const line = document.createElement("span");
-  line.textContent = wording(m);
+  // row 1: the message (left) + the ✕ (right)
+  const top = document.createElement("div");
+  Object.assign(top.style, {
+    display: "flex",
+    alignItems: "flex-start",
+    gap: "10px",
+  } satisfies Partial<CSSStyleDeclaration>);
+
+  const message = document.createElement("span");
+  message.textContent = `📌 ${wording(m)}`;
+  Object.assign(message.style, { flex: "1" } satisfies Partial<CSSStyleDeclaration>);
+
+  // ✕ — seen and rejected. Quiet good-bye, no parking.
+  const close = document.createElement("div");
+  close.textContent = "✕";
+  Object.assign(close.style, {
+    color: "#8899a6",
+    fontSize: "13px",
+    fontWeight: "700",
+    cursor: "pointer",
+    padding: "2px 6px",
+    borderRadius: "6px",
+    userSelect: "none",
+  } satisfies Partial<CSSStyleDeclaration>);
+  close.addEventListener("click", (e) => {
+    e.stopPropagation();
+    removeToast(true); // rejected — don't park in recall
+  });
+  close.addEventListener("mouseenter", () => (close.style.color = "#e7e9ea"));
+  close.addEventListener("mouseleave", () => (close.style.color = "#8899a6"));
+
+  top.append(message, close);
+
+  // row 2: the honest "why"
   const why = document.createElement("div");
   why.textContent = whyLine(m);
-  why.style.cssText =
-    "margin-top:4px;color:#8899a6;font-size:11px";
-  const hint = document.createElement("div");
-  hint.className = "echomark-toast-hint";
-  hint.textContent = "View them →";
-  hint.style.cssText =
-    "margin-top:6px;color:#1d9bf0;font-size:12px;font-weight:600";
+  Object.assign(why.style, {
+    marginTop: "4px",
+    color: "#8899a6",
+    fontSize: "11px",
+  } satisfies Partial<CSSStyleDeclaration>);
 
-  toastEl.append(pin, line, why, hint);
+  // row 3: the ONE labeled action — the only thing that navigates
+  const actionRow = document.createElement("div");
+  Object.assign(actionRow.style, {
+    display: "flex",
+    justifyContent: "flex-end",
+    marginTop: "10px",
+  } satisfies Partial<CSSStyleDeclaration>);
+
+  const action = document.createElement("div");
+  action.textContent = "Go to posts →";
+  Object.assign(action.style, {
+    background: "#1d9bf0",
+    color: "white",
+    borderRadius: "999px",
+    padding: "6px 16px",
+    fontSize: "12px",
+    fontWeight: "700",
+    cursor: "pointer",
+    whiteSpace: "nowrap",
+    boxShadow: "0 2px 8px rgba(29, 155, 240, 0.4)",
+  } satisfies Partial<CSSStyleDeclaration>);
+  action.addEventListener("click", (e) => {
+    e.stopPropagation();
+    toastClicked = true; // the reminder worked — no parking
+    openTopic(m);
+    removeToast(true);
+  });
+
+  actionRow.append(action);
+  toastEl.append(top, why, actionRow);
 
   Object.assign(toastEl.style, {
     position: "fixed",
@@ -127,23 +197,28 @@ function showToast(m: Match) {
     color: "#e7e9ea",
     border: "1px solid #1d9bf0",
     borderRadius: "14px",
-    padding: "14px 18px",
+    padding: "12px 14px",
     font: "14px system-ui, sans-serif",
     boxShadow: "0 6px 20px rgba(0,0,0,0.5)",
     maxWidth: "300px",
-    cursor: "pointer",
+    cursor: "default",
   } satisfies Partial<CSSStyleDeclaration>);
 
   document.body.appendChild(toastEl);
 
-  // the whole toast is the button — click to see your saves
-  toastEl.addEventListener("click", () => {
-    toastClicked = true;
-    openTopic(m);
-    removeToast(true);
-  });
+  // click anywhere on the toast body (outside the buttons) —
+  // collapse back into the recall handle
+  toastEl.addEventListener("click", () => removeToast(false));
 
-  // walking away = the toast politely leaves (and waits in recall)
+  // click anywhere on the PAGE outside the toast — same collapse
+  outsideListener = (e: MouseEvent) => {
+    if (toastEl && e.target instanceof Node && !toastEl.contains(e.target)) {
+      removeToast(false);
+    }
+  };
+  document.addEventListener("mousedown", outsideListener, true);
+
+  // walking away (scrolling) also collapses it
   window.addEventListener("scroll", onScrollAway, { capture: true, once: true });
 
   // and it never overstays its welcome
@@ -168,16 +243,20 @@ function openTopic(m: Match) {
   window.open(url, "_blank");
 }
 
-function removeToast(alreadyClicked: boolean) {
+function removeToast(alreadyHandled: boolean) {
   if (toastTimer) {
     clearTimeout(toastTimer);
     toastTimer = undefined;
   }
+  if (outsideListener) {
+    document.removeEventListener("mousedown", outsideListener, true);
+    outsideListener = null;
+  }
   toastEl?.remove();
   toastEl = null;
 
-  // died UNSEEN? park it in the recall handle
-  if (!alreadyClicked && !toastClicked && currentToast) {
+  // collapsed without being handled? park it in the recall handle
+  if (!alreadyHandled && !toastClicked && currentToast) {
     missed.push(currentToast);
     if (missed.length > MISSED_LIMIT) missed.shift();
     showRecallHandle();
@@ -287,7 +366,7 @@ function showRecallList() {
   Object.assign(recallEl.style, {
     position: "fixed",
     bottom: "62px",
-    right: `${SETTINGS.uiRightOffsetPx}px`, // above the handle, left of X's chat button
+    right: `${SETTINGS.uiRightOffsetPx}px`, // above the handle
     zIndex: "9999",
     background: "#15202b",
     border: "1px solid #1d9bf0",
@@ -316,7 +395,7 @@ function showRecallList() {
 
     row.append(title, why);
 
-    // clicking a recalled item counts as a REAL click — 7-day sleep
+    // clicking a recalled item counts as a REAL click
     row.addEventListener("click", () => {
       openTopic(m);
       missed = missed.filter((x) => topicKey(x) !== topicKey(m));
