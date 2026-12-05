@@ -66,4 +66,10 @@ export const SETTINGS = {
   // after a toast vanishes unseen, a small handle stays clickable
   // for this long, so busy users can recall what they missed
   recallHandleSeconds: 60,
+
+  // ── UI placement ────────────────────────────────────────────
+  // X keeps its chat (DM) button in the bottom-right corner (~64px
+  // wide, ~28px from the edge). Everything we float shifts LEFT by
+  // this much so we never sit on top of X's own UI.
+  uiRightOffsetPx: 104,
 };

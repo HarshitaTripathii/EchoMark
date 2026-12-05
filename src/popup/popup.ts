@@ -29,6 +29,9 @@ chrome.runtime.sendMessage("get-library", (library: any) => {
 
     const start = document.getElementById("start");
     start?.addEventListener("click", () => {
+      // stamp the ignition so the scanning page knows to offer
+      // "back to where you were" when it finishes
+      chrome.storage.local.set({ echomarkIgnitionAt: Date.now() });
       // the ignition: open the saves page; EchoMark's sync pill
       // takes over from there — no other step exists
       chrome.tabs.create({ url: "https://x.com/i/bookmarks" });

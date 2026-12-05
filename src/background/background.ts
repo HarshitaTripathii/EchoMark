@@ -394,6 +394,13 @@ chrome.runtime.onMessage.addListener((message: any, _sender, sendResponse) => {
     return true;
   }
 
+  // "close this scanning tab" (the go-back banner asks this)
+  if (message === "close-this-tab" && _sender?.tab?.id) {
+    chrome.tabs.remove(_sender.tab.id);
+    sendResponse(true);
+    return false;
+  }
+
   // a page of bookmarks arrived from the watcher
   if (message?.kind === "bookmarks-response") {
     (async () => {

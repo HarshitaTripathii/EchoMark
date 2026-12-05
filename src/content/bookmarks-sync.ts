@@ -61,7 +61,7 @@ function makePill(text: string) {
   Object.assign(pill.style, {
     position: "fixed",
     bottom: "16px",
-    right: "16px",
+    right: `${SETTINGS.uiRightOffsetPx}px`, // left of X's chat button
     zIndex: "9999",
     background: "#15202b",
     color: "#e7e9ea",
@@ -83,6 +83,67 @@ function updatePill(text: string) {
 function removePill() {
   pill?.remove();
   pill = null;
+}
+
+// ── the go-back banner (the ignition finale) ────────────────────
+// After the one-click scan finishes, a banner appears at the TOP
+// of X: "Library built — click to go back to where you were."
+// One click closes this scanning tab; the user lands back on
+// their Home / DMs / Explore — wherever they came from.
+function showGoBackBanner(count: number) {
+  removePill();
+
+  const banner = document.createElement("div");
+  Object.assign(banner.style, {
+    position: "fixed",
+    top: "16px",
+    left: "50%",
+    transform: "translateX(-50%)",
+    zIndex: "9999",
+    background: "#15202b",
+    border: "1px solid #1d9bf0",
+    borderRadius: "14px",
+    padding: "12px 16px",
+    font: "13px system-ui, sans-serif",
+    color: "#e7e9ea",
+    boxShadow: "0 6px 20px rgba(0,0,0,0.5)",
+    display: "flex",
+    alignItems: "center",
+    gap: "12px",
+    maxWidth: "92vw",
+  } satisfies Partial<CSSStyleDeclaration>);
+
+  const text = document.createElement("span");
+  text.textContent = `✅ Library built — ${count} saved posts captured`;
+
+  const button = document.createElement("div");
+  button.textContent = "← Back to where you were";
+  Object.assign(button.style, {
+    background: "#1d9bf0",
+    color: "white",
+    borderRadius: "999px",
+    padding: "6px 14px",
+    fontWeight: "600",
+    cursor: "pointer",
+    whiteSpace: "nowrap",
+  } satisfies Partial<CSSStyleDeclaration>);
+
+  button.addEventListener("click", () => {
+    // ask the brain to close this scanning tab
+    try {
+      chrome.runtime.sendMessage("close-this-tab");
+    } catch {
+      /* ghost — ignore */
+    }
+    // a fallback if the brain doesn't answer
+    setTimeout(() => window.close(), 300);
+  });
+
+  banner.append(text, button);
+  document.body.appendChild(banner);
+
+  // never linger forever — after 5 quiet minutes it leaves
+  setTimeout(() => banner.remove(), 5 * 60_000);
 }
 
 // ── 1. listen for captured pages from the hook ────────────────
@@ -205,11 +266,35 @@ async function syncBookmarksPage() {
   if (capturedTotal === 0) {
     // a friendly cry for help instead of a fake success message
     updatePill("🤔 EchoMark: 0 captured — open F12 console, copy the EchoMark lines to your builder");
-  } else {
-    updatePill(`✅ EchoMark: ${capturedTotal} saved posts captured`);
+    console.log(`[EchoMark] 🏁 sync finished — captured total: ${capturedTotal}`);
+    setTimeout(removePill, 10000);
+    syncing = false;
+    return;
   }
+
+  // the scan worked. Was this the one-click IGNITION? (the popup
+  // stamps "echomarkIgnitionAt" right before opening this tab)
+  try {
+    chrome.storage.local.get(["echomarkIgnitionAt"], (saved: any) => {
+      const ignitedAt: number = saved.echomarkIgnitionAt ?? 0;
+      const isFreshIgnition = Date.now() - ignitedAt < 10 * 60_000;
+
+      if (isFreshIgnition) {
+        // consume the flag so hourly re-syncs never show the banner
+        chrome.storage.local.remove("echomarkIgnitionAt");
+        console.log("[EchoMark] ✅ ignition complete — offering the way back");
+        showGoBackBanner(capturedTotal);
+      } else {
+        updatePill(`✅ EchoMark: ${capturedTotal} saved posts captured`);
+        setTimeout(removePill, 10000);
+      }
+    });
+  } catch {
+    updatePill(`✅ EchoMark: ${capturedTotal} saved posts captured`);
+    setTimeout(removePill, 10000);
+  }
+
   console.log(`[EchoMark] 🏁 sync finished — captured total: ${capturedTotal}`);
-  setTimeout(removePill, 10000);
   syncing = false;
 }
 

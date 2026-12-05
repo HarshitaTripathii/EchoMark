@@ -121,7 +121,7 @@ function showToast(m: Match) {
   Object.assign(toastEl.style, {
     position: "fixed",
     bottom: "16px",
-    right: "16px",
+    right: `${SETTINGS.uiRightOffsetPx}px`, // left of X's chat button
     zIndex: "9999",
     background: "#15202b",
     color: "#e7e9ea",
@@ -241,7 +241,7 @@ function showRecallHandle() {
   Object.assign(handleEl.style, {
     position: "fixed",
     bottom: "16px",
-    right: "16px",
+    right: `${SETTINGS.uiRightOffsetPx}px`, // left of X's chat button
     zIndex: "9998",
     display: "flex",
     alignItems: "center",
@@ -287,7 +287,7 @@ function showRecallList() {
   Object.assign(recallEl.style, {
     position: "fixed",
     bottom: "62px",
-    right: "16px",
+    right: `${SETTINGS.uiRightOffsetPx}px`, // above the handle, left of X's chat button
     zIndex: "9999",
     background: "#15202b",
     border: "1px solid #1d9bf0",
