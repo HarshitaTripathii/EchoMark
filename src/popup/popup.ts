@@ -2,10 +2,8 @@
 // The popup — a door with two faces.
 //
 //   FACE 1 (first run): the ignition card. One honest button.
-//   FACE 2 (every day): the dashboard. Number, topics, status.
-//
-// The popup's only job: answer "is it working, and is my stuff
-// safe?" in under three seconds. Nothing else lives here.
+//   FACE 2 (every day): the dashboard. Number, live pulse,
+//                        real topics. No theory, no jargon.
 // ─────────────────────────────────────────────────────────────
 
 // 1. stamp the version on whichever face is showing
@@ -29,12 +27,22 @@ chrome.runtime.sendMessage("get-library", (library: any) => {
 
     const start = document.getElementById("start");
     start?.addEventListener("click", () => {
-      // stamp the ignition so the scanning page knows to offer
-      // "back to where you were" when it finishes
+      // stamp the ignition so the scanning page knows to celebrate
       chrome.storage.local.set({ echomarkIgnitionAt: Date.now() });
-      // the ignition: open the saves page; EchoMark's sync pill
-      // takes over from there — no other step exists
-      chrome.tabs.create({ url: "https://x.com/i/bookmarks" });
+
+      // SAME-TAB navigation: if you're already on X, we don't open
+      // a new tab — this tab walks to your saves, scans, then
+      // walks you home. (Only if you're NOT on X do we open one.)
+      chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+        const tab = tabs[0];
+        const onX = tab?.url?.includes("x.com") || tab?.url?.includes("twitter.com");
+        if (onX && tab?.id !== undefined) {
+          chrome.tabs.update(tab.id, { url: "https://x.com/i/bookmarks" });
+        } else {
+          chrome.tabs.create({ url: "https://x.com/i/bookmarks" });
+        }
+      });
+
       if (start) start.textContent = "Opening your saves…";
     });
     return;
@@ -44,14 +52,11 @@ chrome.runtime.sendMessage("get-library", (library: any) => {
   if (faceStart) faceStart.style.display = "none";
   if (faceHome) faceHome.style.display = "block";
 
-  // the number + when it was last seen
+  // the number (no stale timestamps — the live pulse covers "now")
   const line = document.getElementById("library-line");
-  if (line) {
-    const ago = library?.lastSyncAt ? timeAgo(library.lastSyncAt) : "just now";
-    line.textContent = `📚 ${count} saved posts · synced ${ago}`;
-  }
+  if (line) line.textContent = `📚 ${count} saved posts`;
 
-  // the topic chips
+  // the real topic chips
   chrome.runtime.sendMessage("get-topics", (topics: any[]) => {
     const chips = document.getElementById("topics");
     if (!chips) return;
@@ -72,16 +77,23 @@ chrome.runtime.sendMessage("get-library", (library: any) => {
       chips.appendChild(chip);
     }
   });
-});
 
-// 3. a tiny human clock: "2h ago" instead of a raw timestamp
-function timeAgo(timestamp: number): string {
-  const minutes = Math.floor((Date.now() - timestamp) / 60_000);
-  if (minutes < 1) return "just now";
-  if (minutes < 60) return `${minutes}m ago`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours}h ago`;
-  return `${Math.floor(hours / 24)}d ago`;
-}
+  // the live pulse: while a sync is running, this line breathes
+  // with the count ticking up — like WhatsApp's live location.
+  // When nothing is syncing, the line is simply not there.
+  setInterval(() => {
+    chrome.runtime.sendMessage("get-sync-status", (live: any) => {
+      const pulse = document.getElementById("sync-live");
+      if (!pulse) return;
+      if (chrome.runtime.lastError) return;
+      if (live?.running) {
+        pulse.style.display = "block";
+        pulse.textContent = `● Syncing — ${live.count} posts…`;
+      } else {
+        pulse.style.display = "none";
+      }
+    });
+  }, 1000);
+});
 
 console.log("[EchoMark] popup opened — two faces, one door.");

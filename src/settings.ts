@@ -47,6 +47,14 @@ export const SETTINGS = {
   // topic shown in the popup (the toast gate is stricter, above)
   topicMinTweetsForDisplay: 2,
 
+  // ── The Brain v2: meaning clusters + real concept names ────
+  // how close two saves must be (by meaning) to share a cluster
+  clusterSimilarityPercent: 50,
+
+  // how close a cluster must sit to a catalog concept to earn
+  // that concept's REAL name (below this: fallback two-word name)
+  conceptMatchPercent: 42,
+
   // how many topic chips fit in the popup
   topicsShownInPopup: 10,
 

@@ -1,30 +1,34 @@
 // ─────────────────────────────────────────────────────────────
-// THE BRAIN — topic grouping for your Library.
+// THE BRAIN v2 — meaning clusters with REAL names.
 //
-// How it thinks (deliberately simple, zero AI, fully offline):
-//   1. read every saved tweet, pull its words
-//   2. throw away noise words ("the", "https", "just"...)
-//   3. fold plurals together ("jobs" and "job" are one thing)
-//   4. a word that appears in several saves = a TOPIC
-//   5. an author you save repeatedly = a topic too
+// The old brain made topics out of single repeating words
+// ("latency ×5") — honest, but soulless. The new brain:
 //
-// Every number that controls this lives in src/settings.ts.
+//   1. CLUSTER: saves with close meaning-coordinates form a pile
+//      (the "latency" saves join the "load balancer" saves)
+//   2. NAME: each pile is compared to a catalog of REAL concepts
+//      (public/concepts.json — editable!) and takes the name of
+//      its nearest concept — the pile becomes "System Design ×7"
+//   3. FALLBACK: if no concept fits, the pile names itself with
+//      its top two words — never one lonely junk word again
+//
+// Every number lives in src/settings.ts.
 // ─────────────────────────────────────────────────────────────
 
 import { db } from "./db";
 import { SETTINGS } from "../settings";
+import { averageVector, cosineSimilarity } from "./vector";
 
 export type Topic = {
-  keyword: string;    // e.g. "aws"
+  keyword: string;    // the REAL name ("System Design") or @handle
+  kind: "meaning" | "author";
   count: number;      // how many saves belong to it
-  tweetIds: string[]; // which saves (used later by the toast)
-  kind: "word" | "author";
+  tweetIds: string[]; // which saves (used by the toast & saves page)
+  keywords: string[]; // the cluster's top words (used by roads 1 & 2)
 };
 
-// ── noise words ───────────────────────────────────────────────
-// These carry no topic. Simple flat list — easy to grow later.
+// ── the noise list (words that carry no topic) ─────────────────
 const STOPWORDS = new Set([
-  // everyday english glue
   "the", "and", "that", "this", "with", "from", "for", "you", "your",
   "have", "has", "are", "was", "were", "not", "but", "all", "can",
   "will", "would", "should", "could", "they", "them", "their", "there",
@@ -32,47 +36,40 @@ const STOPWORDS = new Set([
   "about", "after", "before", "just", "like", "than", "then", "also",
   "one", "two", "get", "got", "know", "need", "want", "see", "look",
   "make", "made", "even", "still", "more", "most", "some", "such",
-  "its", "its", "it's", "dont", "doesnt", "isnt", "arent", "cant",
+  "its", "dont", "doesnt", "isnt", "arent", "cant",
   "ive", "youre", "youve", "lets", "thats", "im", "id", "youll",
-  // twitter / internet plumbing
   "rt", "amp", "via", "https", "http", "www", "com", "tco", "twitter",
   "tweet", "tweets", "thread", "post", "posts", "x",
-  // opinion fog — feels like content, means nothing
   "best", "good", "great", "big", "new", "old", "lot", "way", "thing",
   "things", "people", "time", "day", "year", "today", "tomorrow",
   "yeah", "yes", "okay", "pls", "plz", "thank", "thanks", "everyone",
 ]);
 
-// ── step 1 & 2: pull clean words from a tweet's text ───────────
-// (shared: the Brain uses it to build topics, the Watcher uses it
-//  to understand what you're reading right now — same filter,
-//  so both sides speak the same language)
+// ── pull clean words from a tweet's text (shared with the Watcher:
+//    same filter on both sides, so saves and readings speak alike)
 export function extractWords(text: string): string[] {
   return text
     .toLowerCase()
-    .replace(/https?:\/\/\S+/g, " ") // kill links — they carry no topic
-    .replace(/[#@]/g, " ")           // #aws and @aws both become "aws"
-    .replace(/[^\p{L}\p{N}\s]/gu, " ") // keep only letters/digits/spaces
+    .replace(/https?:\/\/\S+/g, " ")
+    .replace(/[#@]/g, " ")
+    .replace(/[^\p{L}\p{N}\s]/gu, " ")
     .split(/\s+/)
     .filter((word) =>
-      word.length >= 3 &&          // tiny words carry no topic
-      !STOPWORDS.has(word) &&      // no noise
-      !/^\d+$/.test(word)           // pure numbers are not topics
+      word.length >= 3 &&
+      !STOPWORDS.has(word) &&
+      !/^\d+$/.test(word)
     );
 }
 
-// ── step 3: fold simple plurals into their stem ────────────────
-// "jobs" counts together with "job". Careful with "glass"-type words.
-function mergePlurals(map: Map<string, Set<string>>) {
-  // work on a snapshot so we can safely edit the map mid-walk
-  for (const [word, ids] of [...map.entries()]) {
-    if (!word.endsWith("s") || word.endsWith("ss") || word.endsWith("us")) continue;
-    const stem = word.slice(0, -1);
-    const stemIds = map.get(stem);
-    if (stemIds) {
-      for (const id of ids) stemIds.add(id);
-      map.delete(word);
-    }
+// the cached concept catalog (embedded by the background on boot)
+type Concept = { name: string; embedding: number[] };
+
+async function getConcepts(): Promise<Concept[]> {
+  try {
+    const saved: any = await chrome.storage.local.get(["echomarkConcepts"]);
+    return saved.echomarkConcepts ?? [];
+  } catch {
+    return [];
   }
 }
 
@@ -83,45 +80,116 @@ export async function buildTopics(
   minTweets: number = SETTINGS.topicMinTweetsForDisplay,
   limit: number = SETTINGS.topicsShownInPopup
 ): Promise<Topic[]> {
-  const allTweets = await db.saves.toArray();
+  const allSaves = await db.saves.toArray();
 
-  // word → which tweets mention it; author → which tweets are theirs
-  const wordMap = new Map<string, Set<string>>();
-  const authorMap = new Map<string, Set<string>>();
+  // ═══ STEP 1: CLUSTER — saves with close meanings form a pile ═══
+  type Cluster = { ids: string[]; sum: number[]; keywords: Map<string, number> };
+  const clusters: Cluster[] = [];
 
-  for (const tweet of allTweets) {
-    // a Set of words so one tweet can't pump a word twice
-    const words = new Set(extractWords(tweet.text));
-    for (const word of words) {
-      if (!wordMap.has(word)) wordMap.set(word, new Set());
-      wordMap.get(word)!.add(tweet.id);
+  for (const save of allSaves) {
+    const vector = save.embedding;
+    if (!vector) continue; // not yet indexed by the AI — skip quietly
+
+    // find the pile this save sits closest to
+    let bestCluster: Cluster | null = null;
+    let bestSim = 0;
+
+    for (const cluster of clusters) {
+      const center = averageVector([cluster.sum.map((v) => v / cluster.ids.length)]);
+      const sim = cosineSimilarity(vector, center);
+      if (sim > bestSim) {
+        bestSim = sim;
+        bestCluster = cluster;
+      }
     }
 
-    // saving the same author repeatedly is a signal too
-    const handle = tweet.authorHandle.toLowerCase();
-    if (handle && handle !== "unknown") {
-      if (!authorMap.has(handle)) authorMap.set(handle, new Set());
-      authorMap.get(handle)!.add(tweet.id);
+    if (bestCluster && bestSim >= SETTINGS.clusterSimilarityPercent / 100) {
+      // join the pile
+      bestCluster.ids.push(save.id);
+      for (let i = 0; i < vector.length; i++) bestCluster.sum[i] += vector[i];
+      for (const word of new Set(extractWords(save.text))) {
+        bestCluster.keywords.set(word, (bestCluster.keywords.get(word) ?? 0) + 1);
+      }
+    } else {
+      // start a new pile
+      clusters.push({
+        ids: [save.id],
+        sum: vector.slice(),
+        keywords: new Map(
+          [...new Set(extractWords(save.text))].map((w) => [w, 1])
+        ),
+      });
     }
   }
 
-  mergePlurals(wordMap);
+  // ═══ STEP 2: NAME — each pile earns a REAL concept's name ═══
+  const concepts = await getConcepts();
+  const named = new Map<string, Topic>(); // name → merged topic
 
-  // a word/author becomes a TOPIC once enough saves mention it
-  const topics: Topic[] = [];
+  for (const cluster of clusters) {
+    if (cluster.ids.length < minTweets) continue;
 
-  for (const [word, ids] of wordMap) {
-    if (ids.size >= minTweets) {
-      topics.push({ keyword: word, count: ids.size, tweetIds: [...ids], kind: "word" });
+    const center = cluster.sum.map((v) => v / cluster.ids.length);
+    const topKeywords = [...cluster.keywords.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .map(([word]) => word)
+      .slice(0, 5);
+
+    // which catalog concept sits closest to this pile's meaning?
+    let bestName = "";
+    let bestSim = 0;
+    for (const concept of concepts) {
+      const sim = cosineSimilarity(center, concept.embedding);
+      if (sim > bestSim) {
+        bestSim = sim;
+        bestName = concept.name;
+      }
+    }
+
+    const displayName =
+      bestSim >= SETTINGS.conceptMatchPercent / 100
+        ? bestName
+        : topKeywords.slice(0, 2).join(" · "); // honest fallback, never junk
+
+    // two piles may earn the same concept name — merge them
+    const existing = named.get(displayName);
+    if (existing) {
+      existing.count += cluster.ids.length;
+      existing.tweetIds.push(...cluster.ids);
+      existing.keywords = [...new Set([...existing.keywords, ...topKeywords])];
+    } else {
+      named.set(displayName, {
+        keyword: displayName,
+        kind: "meaning",
+        count: cluster.ids.length,
+        tweetIds: cluster.ids.slice(),
+        keywords: topKeywords,
+      });
+    }
+  }
+
+  // ═══ authors you save a lot — still their own kind of topic ═══
+  const authorMap = new Map<string, Set<string>>();
+  for (const save of allSaves) {
+    const handle = save.authorHandle.toLowerCase();
+    if (handle && handle !== "unknown") {
+      if (!authorMap.has(handle)) authorMap.set(handle, new Set());
+      authorMap.get(handle)!.add(save.id);
     }
   }
   for (const [handle, ids] of authorMap) {
     if (ids.size >= minTweets) {
-      topics.push({ keyword: handle, count: ids.size, tweetIds: [...ids], kind: "author" });
+      named.set(`@${handle}`, {
+        keyword: handle,
+        kind: "author",
+        count: ids.size,
+        tweetIds: [...ids],
+        keywords: [handle],
+      });
     }
   }
 
-  // biggest topics first, and only the top few
-  topics.sort((a, b) => b.count - a.count);
+  // biggest topics first, only the top few
+  const topics = [...named.values()].sort((a, b) => b.count - a.count);
   return topics.slice(0, limit);
 }

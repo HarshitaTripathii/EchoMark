@@ -144,8 +144,39 @@ async function embedBackfill(): Promise<void> {
 
       if (stored === 0) break; // something failed — stop, self-heal later
     }
+
+    // with saves indexed, make sure the concept catalog is
+    // embedded too (once — it's cached in storage forever after)
+    await ensureConceptEmbeddings();
   } finally {
     backfillRunning = false;
+  }
+}
+
+// ═════════════════════════════════════════════════════════════
+// THE CONCEPT CATALOG — embed each REAL topic name once, so
+// clusters of saves can later be named by their nearest concept.
+// ═════════════════════════════════════════════════════════════
+
+async function ensureConceptEmbeddings(): Promise<void> {
+  try {
+    const saved: any = await chrome.storage.local.get(["echomarkConcepts"]);
+    if (saved.echomarkConcepts?.length) return; // already mapped
+
+    const url = chrome.runtime.getURL("concepts.json");
+    const json: { concepts: string[] } = await (await fetch(url)).json();
+    const vectors = await embedTexts(json.concepts);
+
+    const concepts = json.concepts
+      .map((name, i) => ({ name, embedding: vectors[i] }))
+      .filter((c) => c.embedding);
+
+    if (concepts.length > 0) {
+      await chrome.storage.local.set({ echomarkConcepts: concepts });
+      console.log(`[EchoMark] 🧠 concept map ready (${concepts.length} real topic names)`);
+    }
+  } catch {
+    /* concepts are a luxury — the fallback names will do */
   }
 }
 
@@ -221,6 +252,7 @@ chrome.runtime.onMessage.addListener((message: any, _sender, sendResponse) => {
       const currentVector = vectors[0];
       if (currentVector) {
         for (const topic of topics) {
+          if (topic.kind !== "meaning") continue; // authors match by handle later
           const members = (await db.saves.bulkGet(topic.tweetIds)).filter(
             (m) => m && m.embedding
           );
@@ -255,9 +287,12 @@ chrome.runtime.onMessage.addListener((message: any, _sender, sendResponse) => {
         }
         if (hitFamilies.size > 0) {
           for (const topic of topics) {
-            if (topic.kind !== "word") continue;
-            const family = families.wordToFamily.get(topic.keyword);
-            if (family && hitFamilies.has(family)) {
+            if (topic.kind !== "meaning") continue;
+            // does the pile share a family with the post's words?
+            const sharesFamily = topic.keywords.some((word) =>
+              hitFamilies.has(families.wordToFamily.get(word) ?? "")
+            );
+            if (sharesFamily) {
               matches.push({
                 keyword: topic.keyword,
                 kind: topic.kind,
@@ -286,8 +321,8 @@ chrome.runtime.onMessage.addListener((message: any, _sender, sendResponse) => {
               road: "literal",
             });
           }
-          // the post literally names a topic word
-          if (topic.kind === "word" && tweetWords.has(topic.keyword)) {
+          // the post literally names one of the pile's own words
+          if (topic.kind === "meaning" && topic.keywords.some((word) => tweetWords.has(word))) {
             matches.push({
               keyword: topic.keyword,
               kind: topic.kind,
@@ -394,11 +429,25 @@ chrome.runtime.onMessage.addListener((message: any, _sender, sendResponse) => {
     return true;
   }
 
-  // "close this scanning tab" (the go-back banner asks this)
-  if (message === "close-this-tab" && _sender?.tab?.id) {
-    chrome.tabs.remove(_sender.tab.id);
+  // the sync heartbeat (live status for the popup's pulse line)
+  if (message?.kind === "sync-heartbeat") {
+    chrome.storage.local.set({
+      echomarkSyncLive: { running: !!message.running, count: message.count ?? 0, at: Date.now() },
+    });
     sendResponse(true);
     return false;
+  }
+
+  // "is a sync running right now?" (the popup asks every second)
+  if (message === "get-sync-status") {
+    (async () => {
+      const saved: any = await chrome.storage.local.get(["echomarkSyncLive"]);
+      const live = saved.echomarkSyncLive ?? { running: false, count: 0, at: 0 };
+      // safety: a heartbeat older than 90 seconds can't still be alive
+      const running = live.running && Date.now() - live.at < 90_000;
+      sendResponse({ running, count: running ? live.count : 0 });
+    })();
+    return true;
   }
 
   // a page of bookmarks arrived from the watcher

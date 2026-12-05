@@ -85,65 +85,74 @@ function removePill() {
   pill = null;
 }
 
-// ── the go-back banner (the ignition finale) ────────────────────
-// After the one-click scan finishes, a banner appears at the TOP
-// of X: "Library built — click to go back to where you were."
-// One click closes this scanning tab; the user lands back on
-// their Home / DMs / Explore — wherever they came from.
-function showGoBackBanner(count: number) {
+// ── the celebration modal (the ignition finale) ─────────────────
+// Like a streak unlocked on LeetCode: the page blurs, a card sits
+// dead-center (equal distance from every edge), and one button
+// says Continue — click it and you're back to using X.
+function showCelebration(count: number) {
   removePill();
 
-  const banner = document.createElement("div");
-  Object.assign(banner.style, {
+  // the blurred backdrop
+  const backdrop = document.createElement("div");
+  Object.assign(backdrop.style, {
     position: "fixed",
-    top: "16px",
-    left: "50%",
-    transform: "translateX(-50%)",
+    inset: "0",
     zIndex: "9999",
-    background: "#15202b",
-    border: "1px solid #1d9bf0",
-    borderRadius: "14px",
-    padding: "12px 16px",
-    font: "13px system-ui, sans-serif",
-    color: "#e7e9ea",
-    boxShadow: "0 6px 20px rgba(0,0,0,0.5)",
+    background: "rgba(21, 32, 43, 0.75)",
+    backdropFilter: "blur(6px)",
     display: "flex",
     alignItems: "center",
-    gap: "12px",
-    maxWidth: "92vw",
+    justifyContent: "center",
   } satisfies Partial<CSSStyleDeclaration>);
 
-  const text = document.createElement("span");
-  text.textContent = `✅ Library built — ${count} saved posts captured`;
+  // the centered card
+  const card = document.createElement("div");
+  Object.assign(card.style, {
+    background: "#15202b",
+    border: "1px solid #1d9bf0",
+    borderRadius: "20px",
+    padding: "32px 40px",
+    textAlign: "center",
+    maxWidth: "340px",
+    font: "14px system-ui, sans-serif",
+    color: "#e7e9ea",
+    boxShadow: "0 12px 40px rgba(0,0,0,0.6)",
+  } satisfies Partial<CSSStyleDeclaration>);
+
+  const emoji = document.createElement("div");
+  emoji.textContent = "🎉";
+  Object.assign(emoji.style, { fontSize: "42px", marginBottom: "8px" });
+
+  const title = document.createElement("div");
+  title.textContent = "Your library is built.";
+  Object.assign(title.style, { fontSize: "20px", fontWeight: "800" });
+
+  const sub = document.createElement("div");
+  sub.textContent = `${count} saved posts · grouped into topics · indexed by meaning`;
+  Object.assign(sub.style, { color: "#8899a6", fontSize: "13px", marginTop: "8px" });
 
   const button = document.createElement("div");
-  button.textContent = "← Back to where you were";
+  button.textContent = "Continue";
   Object.assign(button.style, {
     background: "#1d9bf0",
     color: "white",
     borderRadius: "999px",
-    padding: "6px 14px",
-    fontWeight: "600",
+    padding: "10px 32px",
+    fontWeight: "700",
     cursor: "pointer",
-    whiteSpace: "nowrap",
+    width: "fit-content",
+    margin: "20px auto 0",
   } satisfies Partial<CSSStyleDeclaration>);
 
+  // Continue: the blur lifts, and you're back on your timeline
   button.addEventListener("click", () => {
-    // ask the brain to close this scanning tab
-    try {
-      chrome.runtime.sendMessage("close-this-tab");
-    } catch {
-      /* ghost — ignore */
-    }
-    // a fallback if the brain doesn't answer
-    setTimeout(() => window.close(), 300);
+    backdrop.remove();
+    window.location.assign("https://x.com/home");
   });
 
-  banner.append(text, button);
-  document.body.appendChild(banner);
-
-  // never linger forever — after 5 quiet minutes it leaves
-  setTimeout(() => banner.remove(), 5 * 60_000);
+  card.append(emoji, title, sub, button);
+  backdrop.appendChild(card);
+  document.body.appendChild(backdrop);
 }
 
 // ── 1. listen for captured pages from the hook ────────────────
@@ -182,6 +191,12 @@ window.addEventListener("message", (event) => {
         if (reply.stored === 0) emptyPagesInARow++;
         else emptyPagesInARow = 0;
         updatePill(`EchoMark: syncing your saves… ${capturedTotal} so far`);
+        // heartbeat for the popup's live pulse
+        try {
+          chrome.runtime.sendMessage({ kind: "sync-heartbeat", running: true, count: capturedTotal });
+        } catch {
+          /* ghost — ignore */
+        }
       });
     } catch {
       /* ghost — ignore */
@@ -280,10 +295,10 @@ async function syncBookmarksPage() {
       const isFreshIgnition = Date.now() - ignitedAt < 10 * 60_000;
 
       if (isFreshIgnition) {
-        // consume the flag so hourly re-syncs never show the banner
+        // consume the flag so hourly re-syncs never show the modal
         chrome.storage.local.remove("echomarkIgnitionAt");
-        console.log("[EchoMark] ✅ ignition complete — offering the way back");
-        showGoBackBanner(capturedTotal);
+        console.log("[EchoMark] 🎉 ignition complete — celebrating");
+        showCelebration(capturedTotal);
       } else {
         updatePill(`✅ EchoMark: ${capturedTotal} saved posts captured`);
         setTimeout(removePill, 10000);
@@ -295,6 +310,12 @@ async function syncBookmarksPage() {
   }
 
   console.log(`[EchoMark] 🏁 sync finished — captured total: ${capturedTotal}`);
+  // final heartbeat: the live pulse in the popup goes quiet
+  try {
+    chrome.runtime.sendMessage({ kind: "sync-heartbeat", running: false, count: capturedTotal });
+  } catch {
+    /* ghost — ignore */
+  }
   syncing = false;
 }
 

@@ -94,11 +94,19 @@ button:hover {
   font-size: 12px;
 }
 
-.watching {
-  color: #8899a6;
-  font-size: 12px;
-  border-top: 1px solid #2f3336;
-  padding-top: 10px;
+/* the live sync pulse — like WhatsApp's live location: */
+/* it breathes while the library is updating, then vanishes.   */
+.sync-live {
+  color: #1d9bf0;
+  font-size: 13px;
+  font-weight: 600;
+  margin: 4px 0 10px;
+  animation: echopulse 1.2s ease-in-out infinite;
+}
+
+@keyframes echopulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
 }
 
 /* shared */
