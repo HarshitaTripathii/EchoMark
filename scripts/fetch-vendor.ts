@@ -43,12 +43,16 @@ async function main() {
   );
   console.log("[vendor] transformers.min.js + glue ← node_modules");
 
-  // 2. the wasm engines (from the ORT package transformers pins)
+  // 2. the wasm engines (from the ORT package transformers pins).
+  //    NOTE: extension pages have no SharedArrayBuffer, so ORT
+  //    always picks the "asyncify" pair — the .mjs glue is just
+  //    as required as the .wasm muscle.
   for (const file of [
     "ort-wasm-simd-threaded.wasm",
     "ort-wasm-simd-threaded.jsep.wasm",
     "ort-wasm-simd-threaded.asyncify.wasm",
     "ort-wasm-simd-threaded.mjs",
+    "ort-wasm-simd-threaded.asyncify.mjs",
   ]) {
     await download(
       `https://cdn.jsdelivr.net/npm/onnxruntime-web@${ORT_VERSION}/dist/${file}`,
