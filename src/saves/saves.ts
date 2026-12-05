@@ -70,4 +70,10 @@ chrome.runtime.sendMessage({ kind: "get-topic-tweets", topic, kindOf: kind }, (r
   }
 });
 
+// the close button — one tap, this window goes away
+const closeButton = document.getElementById("close");
+closeButton?.addEventListener("click", () => {
+  window.close(); // works: this page was opened by EchoMark's own script
+});
+
 console.log(`[EchoMark] saves page opened for ${kind}:${topic}`);

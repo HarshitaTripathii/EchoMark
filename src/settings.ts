@@ -25,9 +25,11 @@ export const SETTINGS = {
   // ── ⚡ TESTING MODE — maximum toast frequency while we test ──
   // LAUNCH VALUES (restore at the 1.0.0 stamp):
   //   maxToastsPerSession: 3   minGapBetweenToastsMinutes: 10
-  //   quietAfterIgnoreHours: 24   quietAfterClickDays: 7
+  //   toastsPerTopicPerSession: 1   quietAfterIgnoreHours: 24
+  //   quietAfterClickDays: 7
   maxToastsPerSession: 50,
   minGapBetweenToastsMinutes: 0,
+  toastsPerTopicPerSession: 50, // how often ONE topic may speak per session
   quietAfterIgnoreHours: 0,
   quietAfterClickDays: 0,
 

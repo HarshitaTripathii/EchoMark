@@ -20,6 +20,32 @@ header {
   font-size: 22px;
 }
 
+/* the close button — top-right corner, always reachable */
+.close {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: #1e2732;
+  border: 1px solid #2f3336;
+  color: #8899a6;
+  font-size: 14px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  user-select: none;
+  z-index: 10;
+}
+
+.close:hover {
+  color: #e7e9ea;
+  border-color: #1d9bf0;
+}
+
 .title {
   font-size: 26px;
   font-weight: 700;

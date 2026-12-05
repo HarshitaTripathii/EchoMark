@@ -25,7 +25,9 @@ type Match = {
 };
 
 // session memory (this tab's life; the brain holds the long-term memory)
-let toastedThisSession = new Set<string>();
+// topic → how many times it has spoken this session (tunable:
+// launch = 1 per topic, testing = unlimited)
+let toastedCounts = new Map<string, number>();
 let toastsThisSession = 0;
 let lastToastShownAt = 0;
 
@@ -65,20 +67,35 @@ export function tryToast(matches: Match[]) {
   if (!matches || matches.length === 0) return;
 
   // session caps (gate 4, the local half)
-  if (toastsThisSession >= SETTINGS.maxToastsPerSession) return;
+  if (toastsThisSession >= SETTINGS.maxToastsPerSession) {
+    console.log("[EchoMark] 🔇 session toast cap reached — quiet by design");
+    return;
+  }
   if (Date.now() - lastToastShownAt < SETTINGS.minGapBetweenToastsMinutes * 60_000) return;
 
-  // first match this session hasn't toasted yet
-  const top = matches.find((m) => !toastedThisSession.has(topicKey(m)));
-  if (!top) return;
+  // first match whose topic hasn't said enough this session
+  const top = matches.find(
+    (m) => (toastedCounts.get(topicKey(m)) ?? 0) < SETTINGS.toastsPerTopicPerSession
+  );
+  if (!top) {
+    // never silent again — the console always explains a skip
+    console.log(
+      `[EchoMark] 🔇 topic "${matches[0].keyword}" already spoke ${SETTINGS.toastsPerTopicPerSession}× this session — quiet by design (see settings)`
+    );
+    return;
+  }
 
   // ask the brain: is this topic sleeping? (gate 5)
   try {
     chrome.runtime.sendMessage(
       { kind: "toast-request", topic: top.keyword, kindOf: top.kind },
       (reply: any) => {
-        if (chrome.runtime.lastError || !reply?.allowed) return;
-        toastedThisSession.add(topicKey(top));
+        if (chrome.runtime.lastError || !reply?.allowed) {
+          console.log(`[EchoMark] 🔇 brain declined: ${reply?.reason ?? chrome.runtime.lastError?.message}`);
+          return;
+        }
+        const key = topicKey(top);
+        toastedCounts.set(key, (toastedCounts.get(key) ?? 0) + 1);
         toastsThisSession++;
         lastToastShownAt = Date.now();
         showToast(top);
