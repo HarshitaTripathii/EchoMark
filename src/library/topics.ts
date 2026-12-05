@@ -130,10 +130,12 @@ export async function buildTopics(
     if (cluster.ids.length < minTweets) continue;
 
     const center = cluster.sum.map((v) => v / cluster.ids.length);
+    // top 12 words — wide enough for the family/literal roads to
+    // find real relatives, not just the loudest words
     const topKeywords = [...cluster.keywords.entries()]
       .sort((a, b) => b[1] - a[1])
       .map(([word]) => word)
-      .slice(0, 5);
+      .slice(0, 12);
 
     // which catalog concept sits closest to this pile's meaning?
     let bestName = "";

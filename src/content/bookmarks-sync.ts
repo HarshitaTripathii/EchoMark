@@ -119,17 +119,22 @@ function showCelebration(count: number) {
     boxShadow: "0 12px 40px rgba(0,0,0,0.6)",
   } satisfies Partial<CSSStyleDeclaration>);
 
-  const emoji = document.createElement("div");
-  emoji.textContent = "🎉";
-  Object.assign(emoji.style, { fontSize: "42px", marginBottom: "8px" });
+  const mark = document.createElement("div");
+  mark.textContent = "✓";
+  Object.assign(mark.style, {
+    fontSize: "34px",
+    fontWeight: "800",
+    color: "#1d9bf0",
+    marginBottom: "8px",
+  });
 
   const title = document.createElement("div");
-  title.textContent = "Your library is built.";
+  title.textContent = "You're all set.";
   Object.assign(title.style, { fontSize: "20px", fontWeight: "800" });
 
   const sub = document.createElement("div");
-  sub.textContent = `${count} saved posts · grouped into topics · indexed by meaning`;
-  Object.assign(sub.style, { color: "#8899a6", fontSize: "13px", marginTop: "8px" });
+  sub.textContent = `${count} saved posts quietly organized. Go scroll — when you cross something you've saved, we'll remind you. No worries.`;
+  Object.assign(sub.style, { color: "#8899a6", fontSize: "13px", marginTop: "8px", lineHeight: "1.5" });
 
   const button = document.createElement("div");
   button.textContent = "Continue";
@@ -150,7 +155,7 @@ function showCelebration(count: number) {
     window.location.assign("https://x.com/home");
   });
 
-  card.append(emoji, title, sub, button);
+  card.append(mark, title, sub, button);
   backdrop.appendChild(card);
   document.body.appendChild(backdrop);
 }

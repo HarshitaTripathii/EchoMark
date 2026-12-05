@@ -17,6 +17,8 @@ import { db } from "../library/db";
 import { parseBookmarksJson, SavedTweet } from "../library/parse";
 import { buildTopics, extractWords } from "../library/topics";
 import { averageVector, cosineSimilarity } from "../library/vector";
+// (averageVector is kept for the Brain's clustering; the matcher
+// below compares against the closest SINGLE save — like a human)
 
 type Match = {
   keyword: string;
@@ -241,27 +243,46 @@ chrome.runtime.onMessage.addListener((message: any, _sender, sendResponse) => {
       const handle: string = (message.handle ?? "").toLowerCase();
       const tweetWords = new Set(extractWords(text));
 
-      // only SERIOUS topics qualify (the strict toast threshold)
-      const topics = await buildTopics(SETTINGS.minSavesPerTopic, 100);
+      // only SERIOUS topics qualify (small piles welcome now)
+      const topics = await buildTopics(SETTINGS.minSavesForMatch, 100);
 
       let matches: Match[] = [];
       let road: "meaning" | "family" | "literal" | "none" = "none";
 
-      // ── ROAD 3 · MEANING (the AI — top priority, takes override) ──
+      // ── ROAD 3 · MEANING v2 (the AI — top priority, takes override) ──
+      // Think like a human: "does this post remind me of ANY ONE of
+      // my saves?" Compare against the CLOSEST single save in each
+      // pile — not a diluted average. Shared words add a bonus.
       const vectors = await embedTexts([text]);
       const currentVector = vectors[0];
+      const trials: { name: string; strength: number }[] = [];
+
       if (currentVector) {
         for (const topic of topics) {
           if (topic.kind !== "meaning") continue; // authors match by handle later
           const members = (await db.saves.bulkGet(topic.tweetIds)).filter(
             (m) => m && m.embedding
           );
-          const memberVectors = members.map((m) => m!.embedding!);
-          // a topic needs at least 2 indexed saves before we trust its meaning
-          if (memberVectors.length < 2) continue;
+          if (members.length < SETTINGS.minSavesForMatch) continue;
 
-          const center = averageVector(memberVectors);
-          const strength = Math.round(cosineSimilarity(currentVector, center) * 100);
+          // how close is the CLOSEST single save?
+          let closestSim = 0;
+          for (const member of members) {
+            const embedding = member?.embedding;
+            if (!embedding) continue;
+            const sim = cosineSimilarity(currentVector, embedding);
+            if (sim > closestSim) closestSim = sim;
+          }
+
+          // hybrid bonus: each word shared with the pile's vocabulary
+          let overlap = 0;
+          for (const word of tweetWords) {
+            if (topic.keywords.includes(word)) overlap++;
+          }
+
+          const strength = Math.min(100, Math.round(closestSim * 100) + overlap * 3);
+          trials.push({ name: topic.keyword, strength });
+
           if (strength >= SETTINGS.meaningMatchPercent) {
             matches.push({
               keyword: topic.keyword,
@@ -337,6 +358,19 @@ chrome.runtime.onMessage.addListener((message: any, _sender, sendResponse) => {
         if (matches.length > 0) road = "literal";
       }
 
+      // glass box: when nothing matched, SHOW the top candidates and
+      // their scores — so tuning is done with eyes, not guesses
+      if (matches.length === 0 && trials.length > 0) {
+        const top = [...trials]
+          .sort((a, b) => b.strength - a.strength)
+          .slice(0, 3)
+          .map((t) => `${t.name} ${t.strength}%`)
+          .join(", ");
+        console.log(
+          `[EchoMark] 🧪 no match — closest were: ${top} (needs ${SETTINGS.meaningMatchPercent}%)`
+        );
+      }
+
       console.log(
         `[EchoMark] 👓 reading moment — road=${road}` +
           (matches.length
@@ -408,7 +442,7 @@ chrome.runtime.onMessage.addListener((message: any, _sender, sendResponse) => {
   // the saves page asks: "show me this topic's posts"
   if (message?.kind === "get-topic-tweets") {
     (async () => {
-      const topics = await buildTopics(SETTINGS.minSavesPerTopic, 100);
+      const topics = await buildTopics(SETTINGS.minSavesForMatch, 100);
       const topic = topics.find(
         (t) => t.keyword === message.topic && t.kind === message.kindOf
       );

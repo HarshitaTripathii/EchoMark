@@ -65,10 +65,14 @@ export const SETTINGS = {
   // if the user CLICKS the toast, the reminder worked — long sleep (days)
   quietAfterClickDays: 7,
 
-  // ── Road 3: MEANING (the AI, top priority) ──────────────────
-  // how close a post's meaning must be to a topic's saves
-  // (0-100; MiniLM puts related texts around 50-75, unrelated 10-30)
-  meaningMatchPercent: 55,
+  // ── Road 3: MEANING v2 (the AI, top priority) ────────────────
+  // how close a post must be to the CLOSEST single save in a
+  // pile ("this reminds me of that one save"). Related posts
+  // score ~40-60 on this scale; unrelated ones ~10-30.
+  meaningMatchPercent: 45,
+
+  // a pile needs this many saves before it can ever match
+  minSavesForMatch: 2,
 
   // ── The recall handle (the second chance) ────────────────────
   // after a toast vanishes unseen, a small handle stays clickable
