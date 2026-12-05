@@ -58,3 +58,9 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
 });
 
 console.log("[EchoMark] 🧠 AI room loaded — the meaning engine is waking up");
+
+// self-check: is the model file present in THIS install? One console
+// line turns any future file problem into an instant diagnosis.
+fetch("/models/minilm/onnx/model_quantized.onnx", { method: "HEAD" })
+  .then((r) => console.log(`[EchoMark] 📦 model file check: HTTP ${r.status}`))
+  .catch((e) => console.log("[EchoMark] 📦 model file check: FAILED —", e?.message ?? e));

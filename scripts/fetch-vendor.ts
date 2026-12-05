@@ -71,14 +71,14 @@ async function main() {
   }
   await download(
     `https://huggingface.co/${MODEL_REPO}/resolve/main/onnx/model_quantized.onnx`,
-    path.join(modelDir, "model_quantized.onnx")
+    path.join(modelDir, "onnx", "model_quantized.onnx") // onnx/ subfolder — HF layout
   );
 
   // sanity: everything in place?
   const needed = [
     "public/offscreen/vendor/transformers.min.js",
     "public/offscreen/ort/ort-wasm-simd-threaded.wasm",
-    "public/models/minilm/model_quantized.onnx",
+    "public/models/minilm/onnx/model_quantized.onnx",
   ];
   for (const rel of needed) {
     if (!existsSync(path.join(ROOT, rel))) throw new Error(`missing after fetch: ${rel}`);
