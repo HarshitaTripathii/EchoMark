@@ -10,6 +10,7 @@ import type { SavedTweet } from "./parse";
 // one row in our library table
 export type SaveRecord = SavedTweet & {
   savedAt: number; // when EchoMark captured it
+  embedding?: number[]; // the tweet's meaning coordinate (Road 3)
 };
 
 class EchoMarkDB extends Dexie {

@@ -8,11 +8,12 @@
 // user's folder half-updated and broke Chrome. One click now,
 // forever.
 //
-// (Files are stored uncompressed inside the zip — the whole
-//  extension is tiny, so compression saves nothing.)
+// (Files are DEFLATE-compressed inside the zip — the AI model and
+//  engines are heavy, so every squeezed byte counts.)
 // ─────────────────────────────────────────────────────────────
 
 import { readFileSync, writeFileSync, readdirSync, statSync } from "node:fs";
+import { deflateRawSync } from "node:zlib";
 import path from "node:path";
 
 const ROOT = path.resolve(import.meta.dir, "..");
@@ -59,6 +60,7 @@ export function makeZip(): void {
 
   for (const file of files) {
     const data = readFileSync(file.abs);
+    const squeezed = deflateRawSync(data); // raw deflate (zip's dialect)
     const nameBuf = Buffer.from(file.name, "utf8");
     const checksum = crc32(data);
 
@@ -67,15 +69,15 @@ export function makeZip(): void {
     local.writeUInt32LE(0x04034b50, 0); // zip signature
     local.writeUInt16LE(20, 4); // version
     local.writeUInt16LE(0, 6); // flags: none
-    local.writeUInt16LE(0, 8); // method 0 = stored (no compression)
+    local.writeUInt16LE(8, 8); // method 8 = deflate (squeezed)
     local.writeUInt16LE(0, 10); // time
     local.writeUInt16LE(DOS_DATE, 12); // date
     local.writeUInt32LE(checksum, 14);
-    local.writeUInt32LE(data.length, 18); // compressed size (same, stored)
+    local.writeUInt32LE(squeezed.length, 18); // compressed size
     local.writeUInt32LE(data.length, 22); // real size
     local.writeUInt16LE(nameBuf.length, 26);
     local.writeUInt16LE(0, 28); // no extra info
-    localParts.push(local, nameBuf, data);
+    localParts.push(local, nameBuf, squeezed);
 
     // ── part 2: table-of-contents entry (written later) ──
     const central = Buffer.alloc(46);
@@ -83,17 +85,17 @@ export function makeZip(): void {
     central.writeUInt16LE(20, 4); // made by version
     central.writeUInt16LE(20, 6); // needed version
     central.writeUInt16LE(0, 8); // flags
-    central.writeUInt16LE(0, 10); // method: stored
+    central.writeUInt16LE(8, 10); // method: deflate
     central.writeUInt16LE(0, 12); // time
     central.writeUInt16LE(DOS_DATE, 14); // date
     central.writeUInt32LE(checksum, 16);
-    central.writeUInt32LE(data.length, 20);
+    central.writeUInt32LE(squeezed.length, 20);
     central.writeUInt32LE(data.length, 24);
     central.writeUInt16LE(nameBuf.length, 28);
     central.writeUInt32LE(offset, 42); // where this file starts in the zip
     centralParts.push(central, nameBuf);
 
-    offset += 30 + nameBuf.length + data.length;
+    offset += 30 + nameBuf.length + squeezed.length;
   }
 
   const centralBuf = Buffer.concat(centralParts);

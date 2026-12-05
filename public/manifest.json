@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "EchoMark — your saves echo back",
   "short_name": "EchoMark",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "While you scroll X, EchoMark quietly notices the topics you're reading and shows you what you already saved about them. Local, private, calm.",
 
   "icons": {
@@ -42,6 +42,10 @@
     }
   ],
 
-  "permissions": ["storage"],
-  "host_permissions": ["https://x.com/*", "https://twitter.com/*"]
+  "permissions": ["storage", "offscreen"],
+  "host_permissions": ["https://x.com/*", "https://twitter.com/*"],
+
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
+  }
 }

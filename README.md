@@ -16,7 +16,23 @@ One toast per topic. Max 3 per session. Never irritating.
 - [x] Milestone 2 — The Library (reads your saved posts, quietly)
 - [x] Milestone 3 — The Brain (groups saves into topics)
 - [x] Milestone 4 — The Watcher (notices when you pause & read)
-- [ ] Milestone 5 — The Toast (the full moment)
+- [x] Milestone 5 — The Toast (the full moment)
+- [x] Milestone 6 — The Waterfall + second chance
+      (meaning AI → family → literal, priority order; the recall
+      handle keeps missed toasts clickable for 60 seconds)
+
+## The matching waterfall (priority order)
+
+1. **Meaning** — a small free model (MiniLM) runs locally in Chrome's
+   offscreen page. Every save gets a "meaning coordinate" once.
+   The post you're reading is compared to your topics by meaning —
+   so an EC2 post finds your AWS saves with zero shared words.
+2. **Family** — an editable dictionary (`public/families.json`) says
+   which words are relatives (ec2, ecs, ecr… → aws).
+3. **Literal** — the floor: the post literally names a topic word.
+
+Fresh machine setup: `bun run vendor` once (fetches the AI's model +
+engines, ~65 MB), then `bun run build`.
 
 ## How to load it (once)
 

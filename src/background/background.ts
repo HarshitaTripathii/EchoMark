@@ -1,16 +1,30 @@
 // ─────────────────────────────────────────────────────────────
 // The background brain (service worker) — quiet coordinator.
 //
-// Milestone 2 jobs:
-//   • receive captured bookmark pages and store them in the Library
-//   • answer "how big is my Library?" for the popup
-//   • remember how X asks for bookmarks (for a future upgrade)
+// Milestone 6 — THE WATERFALL. When the Watcher reports "the user
+// is reading a post", matching runs in strict priority order:
+//
+//   ROAD 3 · MEANING (the AI)   — top priority, takes override
+//   ROAD 2 · FAMILY (dictionary) — only if road 3 stays silent
+//   ROAD 1 · LITERAL (exact word) — the last-resort floor
+//
+// If the AI is unavailable (still loading, weak machine), the
+// waterfall slides down gracefully — the toast never goes mute.
 // ─────────────────────────────────────────────────────────────
 
 import { SETTINGS } from "../settings";
 import { db } from "../library/db";
 import { parseBookmarksJson, SavedTweet } from "../library/parse";
 import { buildTopics, extractWords } from "../library/topics";
+import { averageVector, cosineSimilarity } from "../library/vector";
+
+type Match = {
+  keyword: string;
+  kind: string;
+  strength: number;
+  count: number;
+  road: "meaning" | "family" | "literal";
+};
 
 chrome.runtime.onInstalled.addListener((details) => {
   const reason = details.reason; // "install" or "update"
@@ -21,9 +35,146 @@ chrome.runtime.onInstalled.addListener((details) => {
   chrome.storage.local.set({ echomarkSettings: SETTINGS }, () => {
     console.log("[EchoMark] Default settings saved:", SETTINGS);
   });
+
+  // wake the AI and give existing saves their meaning coordinates
+  embedBackfill();
 });
 
-// ── the post office: every part of EchoMark talks through here ──
+// also wake the AI on browser start (self-healing: any saves that
+// never got coordinates get them now)
+chrome.runtime.onStartup.addListener(() => {
+  embedBackfill();
+});
+
+// ═════════════════════════════════════════════════════════════
+// THE AI ROOM BRIDGE — talk to the offscreen page that holds the
+// meaning model (MiniLM). If it fails, we fail gracefully.
+// ═════════════════════════════════════════════════════════════
+
+let embedBroken = false; // one failure per SW life = roads 2/1 carry on
+let embedRequestSeq = 0;
+
+async function ensureOffscreen(): Promise<boolean> {
+  try {
+    if (await (chrome.offscreen as any).hasDocument()) return true;
+    await (chrome.offscreen as any).createDocument({
+      url: "offscreen/offscreen.html",
+      reasons: ["DOM_PARSER" as any],
+      justification: "EchoMark computes meaning vectors locally for private topic matching",
+    });
+    return true;
+  } catch (err: any) {
+    // "Only a single offscreenDocument..." means one exists already — fine
+    if (String(err?.message ?? err).includes("single offscreen")) return true;
+    console.log("[EchoMark] offscreen setup failed:", err?.message ?? err);
+    return false;
+  }
+}
+
+function embedTexts(texts: string[], timeoutMs = 6000): Promise<(number[] | null)[]> {
+  return new Promise(async (resolve) => {
+    if (embedBroken || texts.length === 0) {
+      resolve(texts.map(() => null));
+      return;
+    }
+
+    const ok = await ensureOffscreen();
+    if (!ok) {
+      embedBroken = true;
+      resolve(texts.map(() => null));
+      return;
+    }
+
+    const reqId = ++embedRequestSeq;
+
+    // if the AI room never answers, don't hang the waterfall
+    const timer = setTimeout(() => {
+      embedBroken = true;
+      console.log("[EchoMark] ⏱ AI room timed out — roads 2/1 take over");
+      resolve(texts.map(() => null));
+    }, timeoutMs);
+
+    try {
+      chrome.runtime.sendMessage({ kind: "embed-offscreen", texts, reqId }, (reply: any) => {
+        clearTimeout(timer);
+        if (chrome.runtime.lastError || !reply || !reply.vectors) {
+          if (reply?.error) {
+            embedBroken = true;
+            console.log("[EchoMark] AI room error — roads 2/1 take over:", reply.error);
+          }
+          resolve(texts.map(() => null));
+          return;
+        }
+        resolve(reply.vectors as (number[] | null)[]);
+      });
+    } catch {
+      clearTimeout(timer);
+      embedBroken = true;
+      resolve(texts.map(() => null));
+    }
+  });
+}
+
+// ═════════════════════════════════════════════════════════════
+// THE INDEXER — give every save its meaning coordinate (once).
+// Runs in the background whenever new saves appear. Small, local,
+// and self-healing across browser restarts.
+// ═════════════════════════════════════════════════════════════
+
+let backfillRunning = false;
+
+async function embedBackfill(): Promise<void> {
+  if (backfillRunning || embedBroken) return;
+  backfillRunning = true;
+  try {
+    for (let round = 0; round < 20; round++) {
+      const all = await db.saves.toArray();
+      const unembedded = all.filter((t) => !t.embedding).slice(0, 48);
+      if (unembedded.length === 0) break; // everything has its coordinates
+
+      const vectors = await embedTexts(unembedded.map((t) => t.text));
+      let stored = 0;
+      for (let i = 0; i < unembedded.length; i++) {
+        const vector = vectors[i];
+        if (!vector) continue;
+        await db.saves.update(unembedded[i].id, { embedding: vector });
+        stored++;
+      }
+      console.log(`[EchoMark] 🧠 indexed ${stored} saves with meaning coordinates`);
+
+      if (stored === 0) break; // something failed — stop, self-heal later
+    }
+  } finally {
+    backfillRunning = false;
+  }
+}
+
+// ═════════════════════════════════════════════════════════════
+// THE FAMILY DICTIONARY (Road 2) — loaded once, user-editable.
+// ═════════════════════════════════════════════════════════════
+
+let familiesCache: { wordToFamily: Map<string, string> } | null = null;
+
+async function loadFamilies(): Promise<{ wordToFamily: Map<string, string> }> {
+  if (familiesCache) return familiesCache;
+  const map = new Map<string, string>();
+  try {
+    const url = chrome.runtime.getURL("families.json");
+    const json: Record<string, string[]> = await (await fetch(url)).json();
+    for (const family of Object.keys(json)) {
+      for (const word of json[family]) map.set(word.toLowerCase(), family);
+    }
+  } catch {
+    console.log("[EchoMark] families.json missing — road 2 off");
+  }
+  familiesCache = { wordToFamily: map };
+  return familiesCache;
+}
+
+// ═════════════════════════════════════════════════════════════
+// THE POST OFFICE — every part of EchoMark talks through here
+// ═════════════════════════════════════════════════════════════
+
 chrome.runtime.onMessage.addListener((message: any, _sender, sendResponse) => {
   // "give me the tuning panel"
   if (message === "get-settings") {
@@ -37,13 +188,13 @@ chrome.runtime.onMessage.addListener((message: any, _sender, sendResponse) => {
   if (message === "get-library") {
     (async () => {
       const count = await db.saves.count();
-      const saved = await chrome.storage.local.get(["echomarkLastSync"]);
+      const saved: any = await chrome.storage.local.get(["echomarkLastSync"]);
       sendResponse({ count, lastSyncAt: saved.echomarkLastSync ?? null });
     })();
     return true;
   }
 
-  // "what are my topics?" (the popup asks this — Milestone 3)
+  // "what are my topics?" (the popup asks this)
   if (message === "get-topics") {
     (async () => {
       const topics = await buildTopics(); // friendly defaults
@@ -52,9 +203,7 @@ chrome.runtime.onMessage.addListener((message: any, _sender, sendResponse) => {
     return true;
   }
 
-  // "what is the user reading right now?" (the Watcher asks this)
-  // Runs YOUR matching rule: how much of this current post's words
-  // echo one of your saved topics ("more than half related").
+  // ── THE WATERFALL — "what is the user reading right now?" ──
   if (message?.kind === "analyze-tweet") {
     (async () => {
       const text: string = message.text ?? "";
@@ -62,64 +211,116 @@ chrome.runtime.onMessage.addListener((message: any, _sender, sendResponse) => {
       const tweetWords = new Set(extractWords(text));
 
       // only SERIOUS topics qualify (the strict toast threshold)
-      const topics = await buildTopics(SETTINGS.minSavesPerTopic, 50);
+      const topics = await buildTopics(SETTINGS.minSavesPerTopic, 100);
 
-      const matches: {
-        keyword: string;
-        kind: string;
-        strength: number;
-        count: number;
-      }[] = [];
+      let matches: Match[] = [];
+      let road: "meaning" | "family" | "literal" | "none" = "none";
 
-      for (const topic of topics) {
-        // an author you save a lot — reading their post counts as a match
-        if (topic.kind === "author") {
-          if (handle && handle === topic.keyword) {
-            matches.push({ keyword: topic.keyword, kind: "author", strength: 60, count: topic.count });
+      // ── ROAD 3 · MEANING (the AI — top priority, takes override) ──
+      const vectors = await embedTexts([text]);
+      const currentVector = vectors[0];
+      if (currentVector) {
+        for (const topic of topics) {
+          const members = (await db.saves.bulkGet(topic.tweetIds)).filter(
+            (m) => m && m.embedding
+          );
+          const memberVectors = members.map((m) => m!.embedding!);
+          // a topic needs at least 2 indexed saves before we trust its meaning
+          if (memberVectors.length < 2) continue;
+
+          const center = averageVector(memberVectors);
+          const strength = Math.round(cosineSimilarity(currentVector, center) * 100);
+          if (strength >= SETTINGS.meaningMatchPercent) {
+            matches.push({
+              keyword: topic.keyword,
+              kind: topic.kind,
+              strength,
+              count: topic.count,
+              road: "meaning",
+            });
           }
-          continue;
         }
+        matches.sort((a, b) => b.strength - a.strength);
+        matches = matches.slice(0, 3);
+        if (matches.length > 0) road = "meaning";
+      }
 
-        // build the topic's combined vocabulary from its member saves
-        const memberTweets = await db.saves.bulkGet(topic.tweetIds);
-        const topicWords = new Set<string>();
-        for (const member of memberTweets) {
-          if (!member) continue;
-          for (const word of extractWords(member.text)) topicWords.add(word);
-        }
-
-        // YOUR rule: how much of the current post belongs to this topic
-        if (tweetWords.size === 0) continue;
-        let hits = 0;
+      // ── ROAD 2 · FAMILY (the editable dictionary — middle) ──
+      if (matches.length === 0) {
+        const families = await loadFamilies();
+        const hitFamilies = new Set<string>();
         for (const word of tweetWords) {
-          if (topicWords.has(word)) hits++;
+          const family = families.wordToFamily.get(word);
+          if (family) hitFamilies.add(family);
         }
-        const strength = Math.round((hits / tweetWords.size) * 100);
-
-        if (strength >= SETTINGS.matchStrengthPercent) {
-          matches.push({ keyword: topic.keyword, kind: "word", strength, count: topic.count });
+        if (hitFamilies.size > 0) {
+          for (const topic of topics) {
+            if (topic.kind !== "word") continue;
+            const family = families.wordToFamily.get(topic.keyword);
+            if (family && hitFamilies.has(family)) {
+              matches.push({
+                keyword: topic.keyword,
+                kind: topic.kind,
+                strength: 75,
+                count: topic.count,
+                road: "family",
+              });
+            }
+          }
+          matches.sort((a, b) => b.count - a.count);
+          matches = matches.slice(0, 2);
+          if (matches.length > 0) road = "family";
         }
       }
 
-      matches.sort((a, b) => b.strength - a.strength);
+      // ── ROAD 1 · LITERAL (the floor — last resort, never first) ──
+      if (matches.length === 0) {
+        for (const topic of topics) {
+          // an author you save a lot
+          if (topic.kind === "author" && handle && handle === topic.keyword) {
+            matches.push({
+              keyword: topic.keyword,
+              kind: topic.kind,
+              strength: 60,
+              count: topic.count,
+              road: "literal",
+            });
+          }
+          // the post literally names a topic word
+          if (topic.kind === "word" && tweetWords.has(topic.keyword)) {
+            matches.push({
+              keyword: topic.keyword,
+              kind: topic.kind,
+              strength: 100,
+              count: topic.count,
+              road: "literal",
+            });
+          }
+        }
+        matches.sort((a, b) => b.strength - a.strength);
+        matches = matches.slice(0, 2);
+        if (matches.length > 0) road = "literal";
+      }
 
       console.log(
-        `[EchoMark] 📖 reading moment — ${matches.length} topic match(es)` +
+        `[EchoMark] 👓 reading moment — road=${road}` +
           (matches.length
-            ? ": " + matches.map((m) => `${m.kind === "author" ? "@" : ""}${m.keyword} ${m.strength}% (${m.count} saves)`).join(", ")
+            ? ": " +
+              matches
+                .map(
+                  (m) =>
+                    `${m.kind === "author" ? "@" : ""}${m.keyword} ${m.strength}% (${m.count} saves)`
+                )
+                .join(", ")
             : "")
       );
 
-      sendResponse({ matches });
+      sendResponse({ matches, road });
     })();
     return true;
   }
 
-  // ── THE TOAST GATES (Milestone 5) ──────────────────────────
-  // The Toast asks "may I speak about this topic?" The brain holds
-  // the long-term quiet map; ignoring sleeps a topic for a day,
-  // clicking sleeps it for a week. The reminder that WORKED gets
-  // rewarded with silence.
+  // ── THE TOAST GATES ────────────────────────────────────────────
 
   if (message?.kind === "toast-request") {
     (async () => {
@@ -142,10 +343,12 @@ chrome.runtime.onMessage.addListener((message: any, _sender, sendResponse) => {
       }
 
       // approved — assume IGNORED for now: the topic sleeps 24h.
-      // (if the user clicks the toast, "toast-clicked" extends it to 7 days)
+      // (if the user clicks, "toast-clicked" extends it to 7 days)
       quiet[key] = now + SETTINGS.quietAfterIgnoreHours * 3_600_000;
       await chrome.storage.local.set({ echomarkQuiet: quiet, echomarkLastToastAt: now });
-      console.log(`[EchoMark] 🔔 toast approved: ${key} (sleeps ${SETTINGS.quietAfterIgnoreHours}h unless clicked)`);
+      console.log(
+        `[EchoMark] 🔔 toast approved: ${key} (sleeps ${SETTINGS.quietAfterIgnoreHours}h unless clicked)`
+      );
       sendResponse({ allowed: true });
     })();
     return true;
@@ -159,13 +362,15 @@ chrome.runtime.onMessage.addListener((message: any, _sender, sendResponse) => {
       const quiet: Record<string, number> = saved.echomarkQuiet ?? {};
       quiet[key] = Date.now() + SETTINGS.quietAfterClickDays * 86_400_000;
       await chrome.storage.local.set({ echomarkQuiet: quiet });
-      console.log(`[EchoMark] 🔔 topic ${key} was VISITED — sleeping ${SETTINGS.quietAfterClickDays} days`);
+      console.log(
+        `[EchoMark] 🔔 topic ${key} was VISITED — sleeping ${SETTINGS.quietAfterClickDays} days`
+      );
       sendResponse(true);
     })();
     return true;
   }
 
-  // the saves page asks: "show me this topic's posts" (the toast click)
+  // the saves page asks: "show me this topic's posts"
   if (message?.kind === "get-topic-tweets") {
     (async () => {
       const topics = await buildTopics(SETTINGS.minSavesPerTopic, 100);
@@ -181,7 +386,9 @@ chrome.runtime.onMessage.addListener((message: any, _sender, sendResponse) => {
       );
       // newest saves first
       records.sort((a, b) => (b.savedAt ?? 0) - (a.savedAt ?? 0));
-      console.log(`[EchoMark] saves page: ${records.length} posts for ${message.kindOf}:${message.topic}`);
+      console.log(
+        `[EchoMark] saves page: ${records.length} posts for ${message.kindOf}:${message.topic}`
+      );
       sendResponse({ tweets: records });
     })();
     return true;
@@ -201,6 +408,10 @@ chrome.runtime.onMessage.addListener((message: any, _sender, sendResponse) => {
         console.log("[EchoMark] ⚠️ a page arrived but the parser found 0 tweets");
         console.log(`[EchoMark] 🔬 shape: ${describeShape(message.body)}`);
       }
+
+      // new saves? give them their meaning coordinates quietly
+      if (stored > 0) embedBackfill();
+
       sendResponse({ stored, total });
     })();
     return true;
@@ -217,9 +428,25 @@ chrome.runtime.onMessage.addListener((message: any, _sender, sendResponse) => {
   return false;
 });
 
-// ── a shape describer: when the parser finds 0 tweets, we log a
-// ── compact description of what X ACTUALLY sent, so the builder
-// ── can adjust the parser without seeing the whole file. ──────
+// ── store only the tweets we don't have yet ────────────────────
+async function saveNewTweets(tweets: SavedTweet[]): Promise<number> {
+  if (tweets.length === 0) return 0;
+
+  // ask the Library which of these we already have
+  const existing = await db.saves.bulkGet(tweets.map((t) => t.id));
+
+  let newCount = 0;
+  const batch = tweets.map((tweet, i) => {
+    if (!existing[i]) newCount++;
+    return { ...tweet, savedAt: Date.now() };
+  });
+
+  await db.saves.bulkPut(batch);
+  return newCount;
+}
+
+// ── a shape describer: when the parser finds 0 tweets, we log a ──
+// ── compact description of what X ACTUALLY sent ──────────────
 function describeShape(json: any): string {
   try {
     const data = json?.data ?? {};
@@ -240,21 +467,4 @@ function describeShape(json: any): string {
   } catch {
     return "shape unknown (could not read)";
   }
-}
-
-// ── store only the tweets we don't have yet ────────────────────
-async function saveNewTweets(tweets: SavedTweet[]): Promise<number> {
-  if (tweets.length === 0) return 0;
-
-  // ask the Library which of these we already have
-  const existing = await db.saves.bulkGet(tweets.map((t) => t.id));
-
-  let newCount = 0;
-  const batch = tweets.map((tweet, i) => {
-    if (!existing[i]) newCount++;
-    return { ...tweet, savedAt: Date.now() };
-  });
-
-  await db.saves.bulkPut(batch);
-  return newCount;
 }

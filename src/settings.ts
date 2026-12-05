@@ -56,4 +56,14 @@ export const SETTINGS = {
 
   // if the user CLICKS the toast, the reminder worked — long sleep (days)
   quietAfterClickDays: 7,
+
+  // ── Road 3: MEANING (the AI, top priority) ──────────────────
+  // how close a post's meaning must be to a topic's saves
+  // (0-100; MiniLM puts related texts around 50-75, unrelated 10-30)
+  meaningMatchPercent: 55,
+
+  // ── The recall handle (the second chance) ────────────────────
+  // after a toast vanishes unseen, a small handle stays clickable
+  // for this long, so busy users can recall what they missed
+  recallHandleSeconds: 60,
 };

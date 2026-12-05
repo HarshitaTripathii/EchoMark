@@ -6,3 +6,8 @@ dist/
 # the shareable packages (rebuilt every time, never stored in git)
 *.zip
 *.tar.gz
+
+# the AI's raw materials (heavy binaries — refetch with: bun run vendor)
+public/offscreen/vendor/
+public/offscreen/ort/
+public/models/

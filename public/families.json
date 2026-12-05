@@ -1,0 +1,13 @@
+{
+  "_note": "EchoMark topic families (Road 2). Every word in a family counts as a relative of the family name. If a post you're reading contains a family word AND you have 3+ saves on a topic from the same family → toast. Edit this file freely — it's yours. After editing, run 'bun run build' and reload the extension.",
+
+  "aws": ["aws", "amazon", "ec2", "ecs", "ecr", "eks", "fargate", "lambda", "s3", "rds", "aurora", "dynamodb", "dynamo", "iam", "cloudwatch", "cloudformation", "cloudfront", "route53", "beanstalk", "sagemaker", "bedrock", "serverless", "boto3"],
+
+  "kubernetes": ["kubernetes", "k8s", "docker", "container", "containers", "helm", "kubectl", "pod", "pods", "kube", "istio"],
+
+  "javascript": ["javascript", "js", "typescript", "react", "vue", "svelte", "angular", "nextjs", "nodejs", "frontend", "webpack", "vite", "bun"],
+
+  "python": ["python", "pypi", "pandas", "numpy", "django", "flask", "fastapi", "pip"],
+
+  "ai": ["ai", "ml", "llm", "gpt", "claude", "gemini", "transformer", "embedding", "prompt", "openai", "chatbot", "genai", "inference"]
+}
