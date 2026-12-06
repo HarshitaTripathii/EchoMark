@@ -160,8 +160,12 @@ and reload after changing them.
 
 Installed from [skills.sh](https://skills.sh) with the `find-skills` skill:
 
-- `anthropics/skills/frontend-design`
-- `emilkowalski/skills/emil-design-eng`
-- `vercel-labs/ui` (`ui-sdk`)
+```bash
+npx skills add vercel-labs/skills --skill find-skills -g -a opencode -y
+npx skills add anthropics/skills --skill frontend-design -g -a opencode -y
+npx skills add emilkowalski/skills --skill emil-design-eng -g -a opencode -y
+npx skills add vercel-labs/ui --skill ui-sdk -g -a opencode -y
+```
 
-See [`AGENTS.md`](AGENTS.md) for the working agreement used by coding agents.
+They live in `~/.agents/skills` for the OpenCode agent. See
+[`AGENTS.md`](AGENTS.md) for the working agreement used by coding agents.
