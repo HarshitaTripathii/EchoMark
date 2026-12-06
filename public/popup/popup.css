@@ -69,10 +69,17 @@ button:active {
   box-shadow: 0 2px 8px rgba(29, 155, 240, 0.4);
 }
 
-/* pulsing feedback while the ignition opens your saves */
+/* the ignition working state — a real spinner inside the button */
 button.loading {
-  animation: echopulse 1.2s ease-in-out infinite;
   pointer-events: none;
+  opacity: 0.85;
+}
+
+button .spinner {
+  border-color: rgba(255, 255, 255, 0.35);
+  border-top-color: white;
+  vertical-align: -2px;
+  margin-right: 8px;
 }
 
 .promise {
@@ -111,17 +118,30 @@ button.loading {
 
 /* the live sync pulse — like WhatsApp's live location: */
 /* it breathes while the library is updating, then vanishes.   */
+/* the live sync line — a proper processing spinner, no hard blinking */
 .sync-live {
   color: #1d9bf0;
   font-size: 13px;
   font-weight: 600;
   margin: 4px 0 10px;
-  animation: echopulse 1.2s ease-in-out infinite;
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
-@keyframes echopulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.35; }
+.spinner {
+  width: 12px;
+  height: 12px;
+  border: 2px solid rgba(29, 155, 240, 0.25);
+  border-top-color: #1d9bf0;
+  border-radius: 50%;
+  animation: echospin 0.8s linear infinite;
+  display: inline-block;
+  flex: none;
+}
+
+@keyframes echospin {
+  to { transform: rotate(360deg); }
 }
 
 /* shared */

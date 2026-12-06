@@ -92,6 +92,17 @@ function removePill() {
 function showCelebration(count: number) {
   removePill();
 
+  // the entrance: a soft fade for the blur, a gentle rise for the card
+  if (!document.getElementById("echomark-modal-style")) {
+    const style = document.createElement("style");
+    style.id = "echomark-modal-style";
+    style.textContent = `
+      @keyframes echomark-fade { from { opacity: 0; } to { opacity: 1; } }
+      @keyframes echomark-rise { from { transform: scale(0.95); opacity: 0; } to { transform: none; opacity: 1; } }
+    `;
+    document.head.appendChild(style);
+  }
+
   // the blurred backdrop
   const backdrop = document.createElement("div");
   Object.assign(backdrop.style, {
@@ -103,6 +114,7 @@ function showCelebration(count: number) {
     display: "flex",
     alignItems: "center",
     justifyContent: "center",
+    animation: "echomark-fade 0.25s ease-out",
   } satisfies Partial<CSSStyleDeclaration>);
 
   // the centered card
@@ -117,6 +129,7 @@ function showCelebration(count: number) {
     font: "14px system-ui, sans-serif",
     color: "#e7e9ea",
     boxShadow: "0 12px 40px rgba(0,0,0,0.6)",
+    animation: "echomark-rise 0.3s ease-out",
   } satisfies Partial<CSSStyleDeclaration>);
 
   const mark = document.createElement("div");

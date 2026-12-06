@@ -44,7 +44,7 @@ chrome.runtime.sendMessage("get-library", (library: any) => {
       });
 
       if (start) {
-        start.textContent = "⚡ Opening your saves…";
+        start.innerHTML = '<span class="spinner"></span>Opening your saves…';
         start.classList.add("loading");
       }
     });
@@ -81,17 +81,29 @@ chrome.runtime.sendMessage("get-library", (library: any) => {
     }
   });
 
-  // the live pulse: while a sync is running, this line breathes
-  // with the count ticking up — like WhatsApp's live location.
-  // When nothing is syncing, the line is simply not there.
+  // the live sync line: a proper processing spinner while running,
+  // a visible "done" transition the moment it finishes, then quiet.
+  let syncWasRunning = false;
   setInterval(() => {
     chrome.runtime.sendMessage("get-sync-status", (live: any) => {
       const pulse = document.getElementById("sync-live");
-      if (!pulse) return;
-      if (chrome.runtime.lastError) return;
+      if (!pulse || chrome.runtime.lastError) return;
+
       if (live?.running) {
+        syncWasRunning = true;
+        pulse.style.display = "flex";
+        pulse.textContent = "";
+        const spinner = document.createElement("span");
+        spinner.className = "spinner";
+        pulse.append(spinner, document.createTextNode(`Syncing — ${live.count} posts…`));
+      } else if (syncWasRunning) {
+        // the transition: running → done. Show it, then fade to quiet.
+        syncWasRunning = false;
         pulse.style.display = "block";
-        pulse.textContent = `● Syncing — ${live.count} posts…`;
+        pulse.textContent = "✓ Up to date";
+        setTimeout(() => {
+          pulse.style.display = "none";
+        }, 2000);
       } else {
         pulse.style.display = "none";
       }

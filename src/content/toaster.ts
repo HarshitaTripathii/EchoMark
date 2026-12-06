@@ -290,16 +290,7 @@ function showRecallHandle() {
 
   handleEl = document.createElement("div");
 
-  // the horizontal line touching the button (the little bookmark ribbon)
-  const tail = document.createElement("div");
-  Object.assign(tail.style, {
-    width: "26px",
-    height: "2px",
-    background: "#1d9bf0",
-    opacity: "0.7",
-  } satisfies Partial<CSSStyleDeclaration>);
-
-  // the button itself
+  // the button itself — a pure circle, as designed
   const button = document.createElement("div");
   button.textContent = "📌";
   Object.assign(button.style, {
@@ -339,11 +330,9 @@ function showRecallHandle() {
     bottom: "16px",
     right: `${SETTINGS.uiRightOffsetPx}px`, // left of X's chat button
     zIndex: "9998",
-    display: "flex",
-    alignItems: "center",
   } satisfies Partial<CSSStyleDeclaration>);
 
-  handleEl.append(tail, button);
+  handleEl.append(button);
   document.body.appendChild(handleEl);
 
   // clicking the handle brings the missed toasts back
@@ -375,6 +364,8 @@ function removeHandle() {
 }
 
 // ── THE RECALL LIST — the missed toasts, back from the dead ───
+let recallOutside: ((e: MouseEvent) => void) | null = null;
+
 function showRecallList() {
   hideRecallList();
   if (missed.length === 0) return;
@@ -394,10 +385,34 @@ function showRecallList() {
     font: "13px system-ui, sans-serif",
   } satisfies Partial<CSSStyleDeclaration>);
 
+  // the ✕ — minimizes the list instantly (screen-share safe)
+  const close = document.createElement("div");
+  close.textContent = "✕";
+  Object.assign(close.style, {
+    position: "absolute",
+    top: "4px",
+    right: "4px",
+    color: "#8899a6",
+    fontSize: "12px",
+    fontWeight: "700",
+    cursor: "pointer",
+    padding: "6px 10px",
+    borderRadius: "6px",
+    userSelect: "none",
+    zIndex: "1",
+  } satisfies Partial<CSSStyleDeclaration>);
+  close.addEventListener("click", (e) => {
+    e.stopPropagation();
+    hideRecallList(); // minimize back into the handle — nothing lost
+  });
+  close.addEventListener("mouseenter", () => (close.style.color = "#e7e9ea"));
+  close.addEventListener("mouseleave", () => (close.style.color = "#8899a6"));
+  recallEl.appendChild(close);
+
   for (const m of missed) {
     const row = document.createElement("div");
     Object.assign(row.style, {
-      padding: "10px 12px",
+      padding: "10px 36px 10px 12px", // right padding leaves the ✕ its space
       borderRadius: "10px",
       cursor: "pointer",
       color: "#e7e9ea",
@@ -429,6 +444,17 @@ function showRecallList() {
 
   document.body.appendChild(recallEl);
 
+  // clicking ANYWHERE outside (the page, the handle's other parts,
+  // anything) also minimizes the list — the ✕ is never the only way
+  recallOutside = (e: MouseEvent) => {
+    const target = e.target as Node | null;
+    if (!recallEl || !target) return;
+    if (!recallEl.contains(target) && !(handleEl?.contains(target) ?? false)) {
+      hideRecallList();
+    }
+  };
+  document.addEventListener("mousedown", recallOutside, true);
+
   // the list stays long enough to read, then tucks itself away
   recallTimer = window.setTimeout(() => hideRecallList(), 10000);
 }
@@ -437,6 +463,10 @@ function hideRecallList() {
   if (recallTimer) {
     clearTimeout(recallTimer);
     recallTimer = undefined;
+  }
+  if (recallOutside) {
+    document.removeEventListener("mousedown", recallOutside, true);
+    recallOutside = null;
   }
   recallEl?.remove();
   recallEl = null;
