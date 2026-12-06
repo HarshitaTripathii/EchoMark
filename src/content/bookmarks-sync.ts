@@ -57,7 +57,8 @@ async function syncBookmarksPage(ctx: ContentScriptContext): Promise<void> {
   lastBatchAt = 0;
 
   try {
-    settings = await sendMessage({ kind: "get-settings" });
+    const next = await sendMessage({ kind: "get-settings" });
+    settings = next ?? DEFAULT_SETTINGS;
   } catch {
     settings = DEFAULT_SETTINGS;
   }
@@ -114,6 +115,7 @@ export function setupBookmarksSync(ctx: ContentScriptContext): void {
       .then((reply) => {
         if (!reply) return;
         capturedTotal = reply.total;
+        if (!syncing) return;
         if (reply.stored === 0) emptyPagesInARow++;
         else emptyPagesInARow = 0;
         setSyncState({ running: true, count: capturedTotal });
@@ -139,7 +141,7 @@ export function setupBookmarksSync(ctx: ContentScriptContext): void {
 
   sendMessage({ kind: "get-settings" })
     .then((next) => {
-      settings = next;
+      if (next) settings = next;
       watchAddress();
     })
     .catch(() => {

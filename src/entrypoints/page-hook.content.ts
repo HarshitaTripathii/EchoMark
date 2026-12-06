@@ -25,36 +25,12 @@ export default defineContentScript({
       return name.includes("bookmark") || name.includes("history");
     }
 
-    function pickHeaders(headers: any): Record<string, string> {
-      const wanted = ["authorization", "x-csrf-token", "content-type"];
-      const out: Record<string, string> = {};
-      try {
-        if (headers && typeof headers.forEach === "function") {
-          headers.forEach((value: string, key: string) => {
-            if (wanted.includes(key.toLowerCase())) out[key] = value;
-          });
-        } else if (headers) {
-          for (const key of Object.keys(headers)) {
-            if (wanted.includes(key.toLowerCase())) out[key] = headers[key];
-          }
-        }
-      } catch {
-        // Unknown header shape; the request itself still flows through.
-      }
-      return out;
-    }
-
     const realFetch = window.fetch;
     (window as any).fetch = function (input: any, init: any = {}) {
       return realFetch.call(window, input, init).then((response: Response) => {
         try {
           const url = typeof input === "string" ? input : input?.url ?? "";
           if (interestingUrl(url)) {
-            tellExtension({
-              kind: "bookmarks-request",
-              url,
-              headers: pickHeaders(init.headers),
-            });
             response
               .clone()
               .json()

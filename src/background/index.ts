@@ -93,7 +93,13 @@ async function handleRequest(
       return getSyncStatus();
 
     case "start-sync": {
-      await setStoredValue("echomarkIgnitionAt", Date.now());
+      const count = await db.saves.count();
+      if (count === 0) {
+        await setStoredValue("echomarkIgnitionAt", Date.now());
+      } else {
+        await browser.storage.local.remove("echomarkIgnitionAt");
+      }
+      await browser.storage.local.remove("echomarkLastFullSync");
       const tabs = await browser.tabs.query({
         active: true,
         currentWindow: true,

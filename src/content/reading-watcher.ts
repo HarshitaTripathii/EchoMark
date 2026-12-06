@@ -48,7 +48,7 @@ export function setupReadingWatcher(ctx: ContentScriptContext): void {
   const refreshSettings = () => {
     sendMessage({ kind: "get-settings" })
       .then((next) => {
-        settings = next;
+        if (next) settings = next;
       })
       .catch(() => {});
   };
