@@ -12,7 +12,9 @@ type Fixtures = {
 
 export const test = base.extend<Fixtures>({
   context: async ({}, use) => {
-    const extensionPath = path.resolve(process.cwd(), ".output/chrome-mv3");
+    const extensionPath =
+      process.env.EXTENSION_PATH ??
+      path.resolve(process.cwd(), ".output/chrome-mv3");
     const context = await chromium.launchPersistentContext("", {
       channel: "chromium",
       headless: true,
