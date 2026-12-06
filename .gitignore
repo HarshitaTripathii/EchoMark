@@ -1,7 +1,15 @@
 # things git should never save
 node_modules/
+.output/
+.wxt/
 dist/
 *.log
+
+# test artifacts
+test-results/
+playwright-report/
+blob-report/
+.playwright/
 
 # the shareable packages (rebuilt every time, never stored in git)
 *.zip

@@ -1,64 +1,167 @@
-# EchoMark — your saves echo back
+# EchoMark
 
-A Chrome extension for X (Twitter).
+Your saves echo back. EchoMark is a Chrome extension for X that quietly notices
+the topics you read and reminds you about the posts you already saved.
 
-**The problem:** people save tweets on X and never open them again.
-The saves become a graveyard.
+Built with **WXT + React + [ui-sdk](https://ui-sdk.dev)**.
 
-**EchoMark's job:** while you scroll, it quietly notices the topics
-you're reading. If you have a real pile of saves on that topic,
-it shows one small toast: *"You have 6 saved posts about AWS →"*.
-One toast per topic. Max 3 per session. Never irritating.
+## What it does
 
-## Status (our build diary)
+1. You open X bookmarks once. EchoMark captures the pages X already loads and
+   stores them locally in IndexedDB.
+2. It groups saves into topics, first by meaning (a local MiniLM embedding
+   model), then by an editable family dictionary, then by exact words.
+3. While you scroll, it waits for a real reading pause. If the post in front of
+   you matches a topic you have saved, it shows one small reminder.
+4. Reminders lead to a focused saves page: the posts you saved about that exact
+   topic, searchable, with links back to X.
 
-- [x] Milestone 1 — Skeleton (loads in Chrome, popup works)
-- [x] Milestone 2 — The Library (reads your saved posts, quietly)
-- [x] Milestone 3 — The Brain (groups saves into topics)
-- [x] Milestone 4 — The Watcher (notices when you pause & read)
-- [x] Milestone 5 — The Toast (the full moment)
-- [x] Milestone 6 — The Waterfall + second chance
-      (meaning AI → family → literal, priority order; the recall
-      handle keeps missed toasts clickable for 60 seconds)
-- [x] Milestone 7 — Two-face popup (ignition card → dashboard)
+Everything stays in your browser. There is no server, no account, and no
+analytics.
 
-## The matching waterfall (priority order)
+## Stack
 
-1. **Meaning** — a small free model (MiniLM) runs locally in Chrome's
-   offscreen page. Every save gets a "meaning coordinate" once.
-   The post you're reading is compared to your topics by meaning —
-   so an EC2 post finds your AWS saves with zero shared words.
-2. **Family** — an editable dictionary (`public/families.json`) says
-   which words are relatives (ec2, ecs, ecr… → aws).
-3. **Literal** — the floor: the post literally names a topic word.
+| Layer | Choice |
+| --- | --- |
+| Extension framework | [WXT](https://wxt.dev) (MV3, Vite) |
+| UI | React 19 |
+| Interactive components | [`@ui-sdk/react`](https://ui-sdk.dev) (Button, Accordion, Switch, SegmentedControl, Input, AlertDialog, Toast) |
+| Local database | Dexie / IndexedDB |
+| Meaning model | `@huggingface/transformers` running MiniLM in an offscreen document |
+| Tests | Vitest + Testing Library, Playwright with the real built extension |
 
-Fresh machine setup: `bun run vendor` once (fetches the AI's model +
-engines, ~65 MB), then `bun run build`.
+## Quick start
 
-## How to load it (once)
-
-1. Open Chrome → go to `chrome://extensions`
-2. Turn ON "Developer mode" (top right)
-3. Click "Load unpacked"
-4. Choose the folder: `echomark/dist`
-5. Done — EchoMark appears on your toolbar.
-
-## How to test after every change
-
-1. I rebuild → you click the ↻ (reload) button on EchoMark's card
-   in `chrome://extensions`
-2. Open x.com, press F12 → Console. Watcher says hello there.
-3. Tell me what you saw.
-
-## How to rebuild (for me, or for you)
-
+```bash
+bun install
+bun run dev        # WXT dev mode
+bun run build      # production build -> .output/chrome-mv3
+bun run zip        # packaged zip
 ```
+
+Load `.output/chrome-mv3` in `chrome://extensions` (Developer mode → Load
+unpacked).
+
+The meaning road needs the local model. Fetch it once:
+
+```bash
+bun run vendor     # downloads transformers.js, ORT wasm, and MiniLM (~65 MB)
+```
+
+Then build. Without the vendored model, EchoMark still loads and degrades
+gracefully: the offscreen room reports the failure, and matching falls back to
+the family dictionary and exact words. The E2E suite runs without the model and
+asserts that degradation path.
+
+## Verification
+
+One command is the contract:
+
+```bash
+bun run verify
+```
+
+It runs, in order:
+
+1. `tsc --noEmit` — types, including tests and scripts.
+2. `vitest run` — pure brain logic, parsing, settings, UI behavior, and a
+   ui-sdk **agent test** proving every popup control is named and operable.
+3. `wxt build` — the real extension bundle.
+4. `playwright test` — launches Chromium with the built extension and verifies:
+   - first-run popup and dashboard;
+   - topic navigation and saves-page search;
+   - settings persistence and the clear-library confirmation;
+   - the first-scan primary action;
+   - bookmark capture through the MAIN-world page hook;
+   - the in-page toast, its action, the recall handle, and explicit dismissal;
+   - the first-sync celebration dialog, including focus, Escape, and starting
+     the scroll.
+
+No AI model is required. Offscreen embedding failure is part of the tested path.
+
+Useful subsets:
+
+```bash
+bun run compile
+bun run test
 bun run build
+bun run test:e2e
 ```
 
-## Rules we live by
+CI runs the same `bun run verify` in
+[`.github/workflows/verify.yml`](.github/workflows/verify.yml).
 
-- Local only. Nothing ever leaves the user's browser.
-- Two permissions only: storage + access to x.com.
-- All tuning numbers live in `src/settings.ts` — one file.
-- Small milestones, always working.
+## Project map
+
+```
+src/
+  entrypoints/
+    background.ts          service worker bootstrap
+    content/index.tsx      in-page React overlay (toast, recall, sync, celebration)
+    page-hook.content.ts   MAIN-world fetch/XHR listener for X bookmark pages
+    offscreen/             typed offscreen AI room (MiniLM)
+    popup/                 primary UI: scan, library, topics, settings
+    saves/                 focused saved-posts page
+  background/
+    index.ts               message handlers, waterfall, toast gates
+    offscreen.ts           AI room bridge + embedding backfill
+  content/
+    bookmarks-sync.ts      politely scrolls bookmarks and reports progress
+    reading-watcher.ts     detects a reading pause on the centered post
+    toast-store.ts         reminder session, queue, recall parking
+    overlay.css            isolated shadow-root styles
+  lib/
+    matcher.ts             pure three-road waterfall (tests)
+    topics.ts              pure meaning clustering + naming (tests)
+    parse.ts               bookmark JSON map + metal detector (tests)
+    settings.ts            all tuning numbers and frequency presets
+    messages.ts            typed message protocol
+  assets/global.css        design tokens + shared UI styles
+public/
+  offscreen/               vendored model engines (from bun run vendor)
+  concepts.json            editable concept catalog
+  families.json            editable word-family dictionary
+tests/
+  unit/                    Vitest + Testing Library + agent bridge
+  e2e/                     Playwright + seeded real extension
+```
+
+## Design rules
+
+- The primary action owns the top of the popup. First run: **Scan my saved
+  posts**. After that: the library count and topics.
+- Everything secondary lives in the collapsed **Settings** panel. No dashboard
+  clutter.
+- No decorative eyebrow labels, no tiny all-caps tracking, no gradient buttons.
+- One accent (amber) for the action that matters; everything else is quiet.
+- All interactive widgets come from ui-sdk so keyboard, focus, ARIA, and agent
+  access are not hand-rolled.
+- Reduced motion is respected; every control has a visible focus ring.
+
+## Privacy
+
+- Permissions: `storage`, `offscreen`, and `tabs` (to open the saves page and
+  the bookmarks tab).
+- Host access: `x.com` and `twitter.com` only.
+- The model runs locally in an offscreen document. Nothing is uploaded.
+- Saved posts live in IndexedDB under the extension origin.
+
+## Tuning
+
+All behavioral numbers live in [`src/lib/settings.ts`](src/lib/settings.ts).
+The three user-facing presets (Rare / Balanced / Often) map to session caps and
+gaps there.
+
+The concept catalog ([`public/concepts.json`](public/concepts.json)) and family
+dictionary ([`public/families.json`](public/families.json)) are editable. Rebuild
+and reload after changing them.
+
+## Skills used
+
+Installed from [skills.sh](https://skills.sh) with the `find-skills` skill:
+
+- `anthropics/skills/frontend-design`
+- `emilkowalski/skills/emil-design-eng`
+- `vercel-labs/ui` (`ui-sdk`)
+
+See [`AGENTS.md`](AGENTS.md) for the working agreement used by coding agents.

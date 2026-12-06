@@ -1,0 +1,90 @@
+# Working agreement for coding agents
+
+Read this before changing EchoMark. The goal is that any feature can be
+verified end-to-end without a human touching Chrome.
+
+## The one command
+
+```bash
+bun run verify
+```
+
+This is the definition of done: typecheck, unit tests, real build, and
+Playwright E2E against the built extension. Do not hand work back if it fails.
+If a change is UI-only, you may use `bun run verify:fast` while iterating, but
+finish with `bun run verify`.
+
+## Skills to load
+
+- `ui-sdk` — required before touching `src/entrypoints/**` or `src/components/**`.
+  Read `node_modules/@ui-sdk/react/docs/llms.txt` and the component page you use.
+- `frontend-design` — required for new visual work.
+- `emil-design-eng` — required for interaction, motion, and polish decisions.
+
+## Architecture rules
+
+- Pure logic lives in `src/lib/**` and takes data as arguments. No DOM, no
+  `browser.*`, no Dexie inside the matcher, topics, parser, or vector helpers.
+- Extension API calls and Dexie live at the edges: `src/background/**`,
+  `src/content/**`, and entrypoint hooks.
+- Every message is typed in `src/lib/messages.ts`. Add the request and response
+  there first, then handle it in `src/background/index.ts`. The offscreen room's
+  internal protocol (`OffscreenRequest` / `OffscreenResponse`) is typed there
+  too; `src/entrypoints/offscreen/main.ts` is a real WXT entrypoint, not a
+  copied public script.
+- UI surfaces are React. The popup and saves page components take plain props so
+  they can be rendered in Vitest without an extension runtime. The hook file
+  (`Popup.tsx`, `Saves.tsx`) owns messaging.
+- Content-script UI renders inside one open shadow root (`#echomark-root`).
+  Styles live in `src/content/overlay.css` and are injected with `?inline`.
+- Never open the saves page with `window.open`. Pages opened that way can lose
+  extension API bindings in Chromium. Send `{ kind: "open-topic" }` and let the
+  background call `browser.tabs.create`.
+
+## Adding a feature (the loop)
+
+1. Write the pure function and its unit test in `tests/unit`.
+2. If it is user-visible, add a Playwright test in `tests/e2e`.
+3. Seed state through the real extension: open `popup.html`, write to IndexedDB
+   and `chrome.storage.local`, then reload. Do not mock the database in E2E.
+4. Run `bun run verify`.
+
+E2E conventions:
+
+- `tests/e2e/fixtures.ts` launches a persistent Chromium with
+  `.output/chrome-mv3` loaded.
+- Route `https://x.com/**` to a fake page when testing content scripts.
+- The page hook is exercised by a fake GraphQL `Bookmarks` response.
+- The AI model is intentionally not vendored in CI. The tests assert the
+  graceful family/literal fallback.
+- Ignition/celebration is covered by `tests/e2e/celebration.spec.ts`. It arms
+  `echomarkIgnitionAt`, clears `echomarkLastFullSync`, and drives a real sync.
+  Keep its sync settings fast but deterministic; the page refetches the fake
+  bookmark page repeatedly so capture cannot race the scroll session.
+- Prefer locators by role/name. For ui-sdk slots, `[data-slot="toast-title"]`
+  is stable. Scope duplicate text (the toast announcer also contains it).
+
+## UI rules
+
+- The most frequent task owns the top of the popup. Everything else is behind
+  the collapsed Settings accordion.
+- Minimal, functional, quiet. No eyebrow labels, no all-caps tracked labels, no
+  decorative gradients, no rounded-card grid for its own sake.
+- One accent color for the primary action. Destructive actions are quiet until
+  hovered.
+- Use ui-sdk components for anything interactive. Do not hand-roll `role`
+  attributes that ui-sdk already provides. The celebration is a ui-sdk
+  `Dialog` so focus trapping, Escape, and focus return are handled for us.
+- The overlay wrapper is `pointer-events: none`. Any new floating surface must
+  opt back in with `pointer-events: auto`. The celebration dialog renders
+  outside the overlay wrapper for exactly this reason.
+- Label every control. Run the agent test in `tests/unit/popup-agent.test.tsx`
+  after changing the popup.
+
+## Privacy invariants
+
+- Only `storage`, `offscreen`, and `tabs` permissions.
+- Host access only for `x.com` and `twitter.com`.
+- No network calls except loading packaged local model files and X's own page
+  requests.
+- Never add analytics, remote fonts, or a backend.
