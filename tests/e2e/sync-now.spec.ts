@@ -30,11 +30,19 @@ test("Sync now forces a sync and does not re-arm celebration for an existing lib
   }, seededStamp);
   await page.reload();
   await expect(page.locator(".library-count")).toBeVisible();
+  await context.route("https://x.com/**", async (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname.startsWith("/i/api/")) {
+      await route.fulfill({ json: bookmarksResponse });
+      return;
+    }
+    await route.fulfill({ contentType: "text/html", body: bookmarksPageHtml });
+  });
 
-  await page
-    .getByRole("button", { name: "Sync now" })
-    .click()
-    .catch(() => {});
+  const opened = context.waitForEvent("page");
+  await page.getByRole("button", { name: "Sync now" }).click();
+  const openedPage = await opened;
+  await openedPage.close();
 
   const verifier = await context.newPage();
   await verifier.goto(`chrome-extension://${extensionId}/popup.html`);
@@ -54,15 +62,6 @@ test("Sync now forces a sync and does not re-arm celebration for an existing lib
     "echomarkIgnitionAt",
   ]);
   expect(cleared.echomarkIgnitionAt).toBeUndefined();
-
-  await context.route("https://x.com/**", async (route) => {
-    const url = new URL(route.request().url());
-    if (url.pathname.startsWith("/i/api/")) {
-      await route.fulfill({ json: bookmarksResponse });
-      return;
-    }
-    await route.fulfill({ contentType: "text/html", body: bookmarksPageHtml });
-  });
 
   const bookmarks = await context.newPage();
   await bookmarks.goto("https://x.com/i/bookmarks");

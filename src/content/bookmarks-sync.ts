@@ -63,43 +63,53 @@ async function syncBookmarksPage(ctx: ContentScriptContext): Promise<void> {
     settings = DEFAULT_SETTINGS;
   }
 
-  setSyncState({ running: true, count: 0 });
+  setSyncState({ running: true, count: capturedTotal });
   heartbeat(true);
   const startedAt = Date.now();
 
-  for (let page = 0; page < settings.syncMaxPages; page++) {
-    if (!ctx.isValid) break;
-    scrollDown();
-    await sleep(ctx, settings.syncPauseMs);
+  try {
+    for (let page = 0; page < settings.syncMaxPages; page++) {
+      if (!ctx.isValid) break;
+      scrollDown();
+      await sleep(ctx, settings.syncPauseMs);
 
-    if (emptyPagesInARow >= 2) break;
-    if (lastBatchAt > 0 && Date.now() - lastBatchAt > settings.syncPauseMs * 3) {
-      break;
+      if (emptyPagesInARow >= 2) break;
+      if (
+        lastBatchAt > 0 &&
+        Date.now() - lastBatchAt > settings.syncPauseMs * 3
+      ) {
+        break;
+      }
+      if (Date.now() - startedAt > settings.syncMaxMinutes * 60_000) break;
+      if (!onBookmarksPage()) break;
     }
-    if (Date.now() - startedAt > settings.syncMaxMinutes * 60_000) break;
-    if (!onBookmarksPage()) break;
-  }
 
-  await browser.storage.local.set({ echomarkLastFullSync: Date.now() });
-  setSyncState({ running: false, count: capturedTotal });
-  heartbeat(false);
+    await browser.storage.local.set({ echomarkLastFullSync: Date.now() });
 
-  if (capturedTotal === 0) {
-    console.log("[EchoMark] sync finished with 0 captured");
+    if (capturedTotal === 0) {
+      console.log("[EchoMark] sync finished with 0 captured");
+      return;
+    }
+
+    const saved = await browser.storage.local.get("echomarkIgnitionAt");
+    const ignitedAt = (saved.echomarkIgnitionAt as number | undefined) ?? 0;
+    if (Date.now() - ignitedAt < 10 * 60_000) {
+      await browser.storage.local.remove("echomarkIgnitionAt");
+      celebrate(capturedTotal);
+    }
+
+    console.log(`[EchoMark] sync finished — ${capturedTotal} saved posts`);
+  } catch (error) {
+    console.log(
+      "[EchoMark] sync failed:",
+      error instanceof Error ? error.message : error,
+    );
+  } finally {
+    setSyncState({ running: false, count: capturedTotal });
+    heartbeat(false);
+    capturedTotal = 0;
     syncing = false;
-    return;
   }
-
-  const saved = await browser.storage.local.get("echomarkIgnitionAt");
-  const ignitedAt = (saved.echomarkIgnitionAt as number | undefined) ?? 0;
-  if (Date.now() - ignitedAt < 10 * 60_000) {
-    await browser.storage.local.remove("echomarkIgnitionAt");
-    celebrate(capturedTotal);
-  }
-
-  console.log(`[EchoMark] sync finished — ${capturedTotal} saved posts`);
-  capturedTotal = 0;
-  syncing = false;
 }
 
 export function setupBookmarksSync(ctx: ContentScriptContext): void {
