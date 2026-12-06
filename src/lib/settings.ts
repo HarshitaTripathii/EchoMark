@@ -83,4 +83,3 @@ export function mergeSettings(
   return merged;
 }
 
-export const SETTINGS = DEFAULT_SETTINGS;

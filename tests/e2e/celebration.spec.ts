@@ -50,6 +50,28 @@ test("celebrates the first sync, traps focus, and can start scrolling", async ({
   await expect(dialog).toHaveAttribute("role", "dialog");
   await expect(page.getByText("You're all set.")).toBeVisible();
   await expect(start).toBeFocused({ timeout: 5_000 });
+  await expect(
+    start.evaluate((element) => getComputedStyle(element).fontFamily),
+  ).resolves.toContain("Instrument Sans");
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const durations = await page.evaluate(() => {
+    const shadow = document.getElementById("echomark-root")?.shadowRoot;
+    const card = shadow?.querySelector('[data-slot="dialog-content"]');
+    const backdrop = shadow?.querySelector(".echo-celebration-backdrop");
+    return [
+      card ? getComputedStyle(card).transitionDuration : "",
+      backdrop ? getComputedStyle(backdrop).transitionDuration : "",
+    ];
+  });
+  for (const duration of durations) {
+    expect(
+      duration
+        .split(",")
+        .every((value) => Number.parseFloat(value) <= 0.02),
+    ).toBe(true);
+  }
+  await page.emulateMedia({ reducedMotion: "no-preference" });
 
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden({ timeout: 5_000 });

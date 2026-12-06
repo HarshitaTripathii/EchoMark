@@ -1,12 +1,3 @@
-export function averageVector(vectors: number[][]): number[] {
-  const size = vectors[0]?.length ?? 0;
-  const sum = new Array<number>(size).fill(0);
-  for (const vector of vectors) {
-    for (let i = 0; i < size; i++) sum[i] = (sum[i] ?? 0) + (vector[i] ?? 0);
-  }
-  return sum.map((value) => value / vectors.length);
-}
-
 export function cosineSimilarity(a: number[], b: number[]): number {
   let dot = 0;
   let lengthA = 0;

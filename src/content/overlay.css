@@ -14,6 +14,9 @@
   --echo-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --echo-right: 104px;
   color-scheme: dark;
+  font-family:
+    "Instrument Sans Variable", ui-sans-serif, system-ui, -apple-system,
+    "Segoe UI", sans-serif;
 }
 
 .echo-overlay {
@@ -21,9 +24,6 @@
   inset: 0;
   z-index: 2147483000;
   pointer-events: none;
-  font-family:
-    "Instrument Sans Variable", ui-sans-serif, system-ui, -apple-system,
-    "Segoe UI", sans-serif;
   font-size: 13px;
   line-height: 1.4;
   color: var(--echo-text);
@@ -41,7 +41,7 @@
   color: inherit;
 }
 
-.echo-overlay :focus-visible {
+:host :focus-visible {
   outline: 2px solid var(--echo-accent);
   outline-offset: 2px;
 }
@@ -494,6 +494,7 @@
 }
 
 .echo-celebration-action {
+  font-family: inherit;
   margin-top: 20px;
   width: 100%;
   height: 40px;
@@ -519,9 +520,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .echo-overlay *,
-  .echo-overlay *::before,
-  .echo-overlay *::after {
+  :host *,
+  :host *::before,
+  :host *::after {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
