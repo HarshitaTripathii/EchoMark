@@ -14,7 +14,7 @@ export function Saves() {
       ? `EchoMark — saved posts about ${topic}`
       : "EchoMark — saved posts";
     sendMessage({ kind: "get-topic-tweets", topic, kindOf: kind })
-      .then((reply) => setTweets(reply.tweets))
+      .then((reply) => setTweets(reply?.tweets ?? []))
       .catch(() => setTweets([]));
   }, [topic, kind]);
 

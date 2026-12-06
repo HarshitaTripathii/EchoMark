@@ -277,6 +277,7 @@ export function setupBackground(): void {
       if (!message || typeof message !== "object" || !("kind" in message)) {
         return false;
       }
+      if ((message as { kind?: string }).kind === "embed-offscreen") return false;
       handleRequest(message, sender)
         .then(sendResponse)
         .catch((error) => {

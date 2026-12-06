@@ -113,7 +113,7 @@ test("persists settings and clears the library only after confirmation", async (
     dialog.getByText("Clear your library?"),
   ).toBeVisible();
 
-  await dialog.getByRole("button", { name: "Clear library" }).click();
+  await dialog.getByRole("button", { name: "Clear everything" }).click();
 
   await expect(
     page.getByRole("heading", { name: "Your saves echo back." }),

@@ -32,10 +32,14 @@ export default defineContentScript({
         })
         .catch(() => {});
     };
-    applyRightOffset();
-    browser.storage.onChanged.addListener((changes, area) => {
+    const onStorageChanged = (
+      changes: Record<string, unknown>,
+      area: string,
+    ) => {
       if (area === "local" && changes.echomarkSettings) applyRightOffset();
-    });
+    };
+    applyRightOffset();
+    browser.storage.onChanged.addListener(onStorageChanged);
 
     const root = createRoot(mountPoint);
     root.render(
@@ -45,6 +49,7 @@ export default defineContentScript({
     );
 
     ctx.onInvalidated(() => {
+      browser.storage.onChanged.removeListener(onStorageChanged);
       root.unmount();
       host.remove();
     });

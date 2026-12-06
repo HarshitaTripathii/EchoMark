@@ -126,7 +126,7 @@ describe("PopupApp", () => {
     ).toBeInTheDocument();
 
     await user.click(
-      within(dialog).getByRole("button", { name: "Clear library" }),
+      within(dialog).getByRole("button", { name: "Clear everything" }),
     );
     expect(onClear).toHaveBeenCalledTimes(1);
   });

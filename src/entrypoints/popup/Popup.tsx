@@ -17,8 +17,8 @@ function usePopup() {
         sendMessage({ kind: "get-overview" }),
         sendMessage({ kind: "get-settings" }),
       ]);
-      setOverview(nextOverview);
-      setSettings(nextSettings);
+      if (nextOverview) setOverview(nextOverview);
+      if (nextSettings) setSettings(nextSettings);
     } catch {
       // The background wakes on the next poll.
     }
@@ -32,7 +32,7 @@ function usePopup() {
     const timer = setInterval(async () => {
       try {
         const sync = await sendMessage({ kind: "get-sync-status" });
-        if (stopped) return;
+        if (stopped || !sync) return;
         setOverview((current) =>
           current ? { ...current, sync } : current,
         );
@@ -75,7 +75,7 @@ function usePopup() {
       setSettings((current) => (current ? { ...current, ...patch } : current));
       try {
         const next = await sendMessage({ kind: "save-settings", patch });
-        setSettings(next);
+        if (next) setSettings(next);
       } catch {
         refresh();
       }

@@ -321,10 +321,7 @@ function SettingsPanel({
           </Field>
 
           <AlertDialog>
-            <AlertDialogTrigger
-              className="echo-ghost setting-clear"
-              data-agent-confirm="Deletes every saved post EchoMark has stored"
-            >
+            <AlertDialogTrigger className="echo-ghost setting-clear">
               <TrashIcon aria-hidden="true" />
               Clear library
             </AlertDialogTrigger>
@@ -345,7 +342,7 @@ function SettingsPanel({
                   data-agent-confirm="Deletes every saved post EchoMark has stored"
                   action={onClear}
                 >
-                  Clear library
+                  Clear everything
                 </AlertDialogClose>
               </div>
             </AlertDialogContent>
