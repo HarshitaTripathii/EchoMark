@@ -23,7 +23,26 @@ async function download(url: string, to: string): Promise<void> {
   const response = await fetch(url);
   if (!response.ok) throw new Error(`download failed (${response.status}): ${url}`);
   const bytes = Buffer.from(await response.arrayBuffer());
-  if (bytes.length < 1000) throw new Error(`suspiciously small file: ${url}`);
+  if (bytes.length === 0) throw new Error(`empty file: ${url}`);
+
+  // Hugging Face serves a tiny valid config.json, so only binary files
+  // get the size floor. HTML error pages are rejected for every file.
+  const isBinary = /\.(wasm|onnx|bin|safetensors)$/i.test(to);
+  if (isBinary && bytes.length < 1000) {
+    throw new Error(`suspiciously small file: ${url}`);
+  }
+  const head = bytes.subarray(0, 100).toString("utf8").trim().toLowerCase();
+  if (head.startsWith("<!doctype") || head.startsWith("<html")) {
+    throw new Error(`got an HTML page instead of a file: ${url}`);
+  }
+  if (to.endsWith(".json")) {
+    try {
+      JSON.parse(bytes.toString("utf8"));
+    } catch {
+      throw new Error(`invalid JSON: ${url}`);
+    }
+  }
+
   mkdirSync(path.dirname(to), { recursive: true });
   writeFileSync(to, bytes);
   console.log(`[vendor] ${(bytes.length / 1_000_000).toFixed(1)} MB ← ${path.relative(ROOT, to)}`);
@@ -33,6 +52,7 @@ async function main() {
   // 1. the library (from our own node_modules — the exact version)
   const libSource = path.join(ROOT, "node_modules/@huggingface/transformers/dist");
   mkdirSync(path.join(ROOT, "public/offscreen/vendor"), { recursive: true });
+  mkdirSync(path.join(ROOT, "public/offscreen/ort"), { recursive: true });
   copyFileSync(
     path.join(libSource, "transformers.min.js"),
     path.join(ROOT, "public/offscreen/vendor/transformers.min.js")

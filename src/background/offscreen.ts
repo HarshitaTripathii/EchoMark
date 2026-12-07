@@ -81,28 +81,37 @@ export async function embedTexts(
 }
 
 let backfillRunning = false;
+let backfillAgain = false;
 
 export async function embedBackfill(): Promise<void> {
-  if (backfillRunning || embedBroken) return;
+  if (embedBroken) return;
+  if (backfillRunning) {
+    backfillAgain = true;
+    return;
+  }
+
   backfillRunning = true;
   try {
-    for (let round = 0; round < 20; round++) {
-      const all = await db.saves.toArray();
-      const unembedded = all.filter((tweet) => !tweet.embedding).slice(0, 48);
-      if (unembedded.length === 0) break;
+    do {
+      backfillAgain = false;
+      for (let round = 0; round < 20; round++) {
+        const all = await db.saves.toArray();
+        const unembedded = all.filter((tweet) => !tweet.embedding).slice(0, 48);
+        if (unembedded.length === 0) break;
 
-      const vectors = await embedTexts(unembedded.map((tweet) => tweet.text));
-      let stored = 0;
-      for (let i = 0; i < unembedded.length; i++) {
-        const vector = vectors[i];
-        if (!vector) continue;
-        await db.saves.update(unembedded[i]!.id, { embedding: vector });
-        stored++;
+        const vectors = await embedTexts(unembedded.map((tweet) => tweet.text));
+        let stored = 0;
+        for (let i = 0; i < unembedded.length; i++) {
+          const vector = vectors[i];
+          if (!vector) continue;
+          await db.saves.update(unembedded[i]!.id, { embedding: vector });
+          stored++;
+        }
+        if (stored === 0) break;
       }
-      if (stored === 0) break;
-    }
 
-    await ensureConceptEmbeddings();
+      await ensureConceptEmbeddings();
+    } while (backfillAgain);
   } finally {
     backfillRunning = false;
   }

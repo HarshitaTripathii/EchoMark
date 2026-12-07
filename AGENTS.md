@@ -56,7 +56,9 @@ E2E conventions:
 - Route `https://x.com/**` to a fake page when testing content scripts.
 - The page hook is exercised by a fake GraphQL `Bookmarks` response.
 - The AI model is intentionally not vendored in CI. The tests assert the
-  graceful family/literal fallback.
+  graceful family/literal fallback. `tests/e2e/ai.spec.ts` is model-gated: it
+  skips without the model, and with `bun run vendor` it proves the offscreen
+  room, embedding backfill, concept catalog, and a real meaning match.
 - Ignition/celebration is covered by `tests/e2e/celebration.spec.ts`. It arms
   `echomarkIgnitionAt`, clears `echomarkLastFullSync`, and drives a real sync.
   Keep its sync settings fast but deterministic; the page refetches the fake

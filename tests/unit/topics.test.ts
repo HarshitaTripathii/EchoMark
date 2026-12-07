@@ -70,6 +70,20 @@ describe("buildTopicsFromSaves", () => {
     expect(topics[0]?.keywords).toContain("kubernetes");
   });
 
+  it("ignores a concept catalog with a different dimension", () => {
+    const topics = buildTopicsFromSaves(
+      [
+        save("1", "kubernetes scaling notes", [1, 0]),
+        save("2", "kubernetes ingress guide", [0.99, 0.02]),
+      ],
+      {
+        ...options,
+        concepts: [{ name: "Wrong Size", embedding: [1, 0, 0, 0] }],
+      },
+    );
+    expect(topics[0]?.keyword).toBe("kubernetes · scaling");
+  });
+
   it("creates author topics for handles you save often", () => {
     const topics = buildTopicsFromSaves(
       [

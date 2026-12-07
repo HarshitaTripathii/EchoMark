@@ -98,6 +98,7 @@ export function buildTopicsFromSaves(
     let bestName = "";
     let bestSim = 0;
     for (const concept of options.concepts) {
+      if (concept.embedding.length !== center.length) continue;
       const sim = cosineSimilarity(center, concept.embedding);
       if (sim > bestSim) {
         bestSim = sim;

@@ -75,7 +75,10 @@ It runs, in order:
    - bookmark capture through the MAIN-world page hook;
    - the in-page toast, its action, the recall handle, and explicit dismissal;
    - the first-sync celebration dialog, including focus, Escape, and starting
-     the scroll.
+     the scroll;
+   - the local MiniLM path when `bun run vendor` has been run: saves get
+     embeddings, a topic appears, and a related post matches by meaning. The
+     test skips when the model files are absent.
 
 No AI model is required. Offscreen embedding failure is part of the tested path.
 
