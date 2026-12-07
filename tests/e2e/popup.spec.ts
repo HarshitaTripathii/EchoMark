@@ -63,7 +63,8 @@ test("shows the library, opens a topic, and filters its saves", async ({
   await savesPage.getByRole("button", { name: "Clear search" }).click();
   await expect(savesPage.getByRole("link")).toHaveCount(4);
 
-  await Promise.all([
+  // The background closes the tab, so the click can reject mid-action.
+  await Promise.allSettled([
     savesPage.waitForEvent("close"),
     savesPage.getByRole("button", { name: "Close this page" }).click(),
   ]);
