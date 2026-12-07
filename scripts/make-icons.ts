@@ -33,7 +33,7 @@ function crc32(buf: Buffer): number {
     table[n] = c >>> 0;
   }
   c = 0xffffffff;
-  for (let i = 0; i < buf.length; i++) c = table[(c ^ buf[i]) & 0xff] ^ (c >>> 8);
+  for (let i = 0; i < buf.length; i++) c = (table[(c ^ buf[i]!) & 0xff] ?? 0) ^ (c >>> 8);
   return (c ^ 0xffffffff) >>> 0;
 }
 
@@ -71,25 +71,27 @@ function makePng(size: number): Buffer {
       // ── test 2: echo drawing ──
       const d = Math.hypot(x - cx + 0.5, y - cy + 0.5) / size;
 
-      let red = BG[0];
-      let green = BG[1];
-      let blue = BG[2];
+      let red = BG[0]!;
+      let green = BG[1]!;
+      let blue = BG[2]!;
 
       // the bookmark dot in the middle (full blue)
       if (d < 0.11) {
-        [red, green, blue] = BLUE;
+        red = BLUE[0]!;
+        green = BLUE[1]!;
+        blue = BLUE[2]!;
       }
       // first echo ring (65% blue)
       else if (Math.abs(d - 0.28) < 0.035) {
-        red = BG[0] + (BLUE[0] - BG[0]) * 0.65;
-        green = BG[1] + (BLUE[1] - BG[1]) * 0.65;
-        blue = BG[2] + (BLUE[2] - BG[2]) * 0.65;
+        red = BG[0]! + (BLUE[0]! - BG[0]!) * 0.65;
+        green = BG[1]! + (BLUE[1]! - BG[1]!) * 0.65;
+        blue = BG[2]! + (BLUE[2]! - BG[2]!) * 0.65;
       }
       // second, fainter echo ring (40% blue)
       else if (Math.abs(d - 0.42) < 0.028) {
-        red = BG[0] + (BLUE[0] - BG[0]) * 0.4;
-        green = BG[1] + (BLUE[1] - BG[1]) * 0.4;
-        blue = BG[2] + (BLUE[2] - BG[2]) * 0.4;
+        red = BG[0]! + (BLUE[0]! - BG[0]!) * 0.4;
+        green = BG[1]! + (BLUE[1]! - BG[1]!) * 0.4;
+        blue = BG[2]! + (BLUE[2]! - BG[2]!) * 0.4;
       }
 
       raw[i] = Math.round(red);
