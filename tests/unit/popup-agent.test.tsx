@@ -50,7 +50,6 @@ describe("agent bridge", () => {
             setSettings((current) => ({ ...current, ...patch }));
           }}
           onClear={vi.fn()}
-          onOpenTopic={vi.fn()}
         />
       );
     }
@@ -79,8 +78,6 @@ describe("agent bridge", () => {
       "Reminder frequency",
       "Reading pause",
       "Clear library",
-      "Open Kubernetes, 7 saved posts",
-      "Open @awscloud, 4 saved posts",
     ]) {
       expect(labels, `${label} is missing from the snapshot`).toContain(label);
     }

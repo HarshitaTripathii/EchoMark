@@ -88,17 +88,6 @@ function usePopup() {
     await refresh();
   }, [refresh]);
 
-  const onOpenTopic = useCallback(
-    (topic: { keyword: string; kind: string }) => {
-      sendMessage({
-        kind: "open-topic",
-        topic: topic.keyword,
-        kindOf: topic.kind,
-      }).catch(() => {});
-    },
-    [],
-  );
-
   return {
     overview,
     settings,
@@ -106,7 +95,6 @@ function usePopup() {
     onSync,
     onSaveSettings,
     onClear,
-    onOpenTopic,
   };
 }
 

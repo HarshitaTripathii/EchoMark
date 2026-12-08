@@ -14,12 +14,6 @@ import { buildTopicsFromSaves } from "../lib/topics";
 import type { BackgroundRequest } from "../lib/messages";
 import type { LibraryOverview, SyncStatus, Topic } from "../lib/types";
 import { embedBackfill, embedTexts } from "./offscreen";
-import {
-  clearInbox,
-  getInbox,
-  removeInboxItem,
-  upsertInbox,
-} from "./inbox";
 
 const LAST_TOAST_KEY = "echomarkLastToastAt";
 const QUIET_KEY = "echomarkQuiet";
@@ -32,7 +26,6 @@ async function markTopicOpened(topic: string, kindOf: string): Promise<void> {
   const quiet = (saved[QUIET_KEY] as Record<string, number>) ?? {};
   quiet[key] = Date.now() + settings.quietAfterClickDays * 86_400_000;
   await browser.storage.local.set({ [QUIET_KEY]: quiet });
-  await removeInboxItem(key);
 }
 
 async function buildTopicsFor(
@@ -137,49 +130,35 @@ async function handleRequest(
       return { ok: true };
     }
 
-    case "open-topic": {
-      await markTopicOpened(message.topic, message.kindOf);
-      const query = new URLSearchParams({
-        topic: message.topic,
-        kind: message.kindOf,
-      });
-      await browser.tabs.create({
-        url: browser.runtime.getURL(`/saves.html?${query.toString()}`),
-      });
-      return { ok: true };
-    }
-
     case "mark-topic-opened": {
       await markTopicOpened(message.topic, message.kindOf);
       return { ok: true };
     }
 
-    case "get-inbox": {
-      const settings = await getSettings();
-      const items = await getInbox(settings.inboxArchiveDays);
-      return { items, keepPinVisible: settings.keepPinVisible };
-    }
-
-    case "close-current-tab": {
-      const tabId =
-        sender?.tab?.id ??
-        (
-          await browser.tabs.query({ active: true, currentWindow: true })
-        )[0]?.id;
-      if (tabId !== undefined) await browser.tabs.remove(tabId);
+    case "open-url": {
+      if (!/^https:\/\/(x|twitter)\.com\//i.test(message.url)) {
+        return { ok: false };
+      }
+      const tabId = sender?.tab?.id;
+      if (tabId !== undefined) {
+        await browser.tabs.update(tabId, { url: message.url });
+      } else {
+        await browser.tabs.create({ url: message.url });
+      }
       return { ok: true };
     }
 
     case "clear-library": {
       lastClearAt = Date.now();
       await db.saves.clear();
-      await clearInbox();
       await browser.storage.local.remove([
         "echomarkLastSync",
         "echomarkSyncLive",
         "echomarkLastToastAt",
         "echomarkQuiet",
         "echomarkIgnitionAt",
+        "echomarkMissed",
+        "echomarkInbox",
       ]);
       await browser.storage.local.set({
         echomarkClearAt: lastClearAt,
@@ -242,7 +221,6 @@ async function handleRequest(
                 .join(", ")
             : ""),
       );
-      await upsertInbox(result.matches, settings.inboxArchiveDays);
       return { matches: result.matches, road: result.road };
     }
 

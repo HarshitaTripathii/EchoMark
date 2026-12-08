@@ -1,8 +1,9 @@
 import { createToaster } from "@ui-sdk/react/toast";
 import { sendMessage } from "../lib/messages";
-import { actionLabel, anchorLine, wording } from "../lib/format";
+import { actionLabel, wording } from "../lib/format";
 import { DEFAULT_SETTINGS, type Settings } from "../lib/settings";
 import type { Match } from "../lib/types";
+import { addMissed } from "./missed-store";
 
 export const toaster = createToaster();
 
@@ -32,19 +33,22 @@ export function getToastSnapshot(): ToastUIState {
   return state;
 }
 
-function openTopic(match: Match) {
-  sendMessage({
-    kind: "open-topic",
+async function openSavedPost(match: Match) {
+  const url = match.anchor?.url;
+  if (!url) return;
+  await sendMessage({
+    kind: "mark-topic-opened",
     topic: match.keyword,
     kindOf: match.kind,
   }).catch(() => {});
+  await sendMessage({ kind: "open-url", url }).catch(() => {});
 }
 
 export function tryToast(matches: Match[], nextSettings: Settings): void {
   settings = nextSettings;
   if (!settings.remindersEnabled) return;
   if (!matches || matches.length === 0) return;
-  if (state.activeId) return; // one voice at a time
+  if (state.activeId) return;
   void attempt(matches, 0);
 }
 
@@ -66,25 +70,30 @@ async function attempt(matches: Match[], index: number): Promise<void> {
   await attempt(matches, index + 1);
 }
 
+function showToast(match: Match) {
+  let id = "";
+  id = toaster(wording(match), {
+    duration: settings.toastLifetimeSeconds * 1000,
+    action: {
+      label: actionLabel(),
+      onAction: () => void openSavedPost(match),
+    },
+    onDismiss: ({ reason }) => {
+      if (state.activeId === id) setState({ activeId: null });
+      if (
+        reason === "timeout" ||
+        reason === "imperative" ||
+        reason === "swipe"
+      ) {
+        void addMissed(match);
+      }
+    },
+  });
+  setState({ activeId: id });
+}
+
 export function resetAfterClear(): void {
   toaster.dismiss();
   state = { activeId: null };
   emit();
-}
-
-function showToast(match: Match) {
-  let id = "";
-  const anchor = anchorLine(match);
-  id = toaster(wording(match), {
-    ...(anchor ? { description: anchor } : {}),
-    duration: settings.toastLifetimeSeconds * 1000,
-    action: {
-      label: actionLabel(match),
-      onAction: () => openTopic(match),
-    },
-    onDismiss: () => {
-      if (state.activeId === id) setState({ activeId: null });
-    },
-  });
-  setState({ activeId: id });
 }

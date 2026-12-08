@@ -25,6 +25,7 @@ export type MatchAnchor = {
   text: string;
   authorHandle: string;
   authorName: string;
+  url: string;
 };
 
 export type Match = {
@@ -40,14 +41,14 @@ export type Road = Match["road"] | "none";
 
 export type Concept = { name: string; embedding: number[] };
 
-export type InboxItem = {
+export type MissedItem = {
+  id: string;
   key: string;
   keyword: string;
   kind: "meaning" | "author";
-  count: number;
-  firstMatchedAt: number;
-  lastMatchedAt: number;
-  anchor?: MatchAnchor;
+  title: string;
+  url: string;
+  expiresAt: number;
 };
 
 export type LibraryOverview = {

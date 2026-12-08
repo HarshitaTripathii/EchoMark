@@ -32,14 +32,15 @@ finish with `bun run verify`.
   internal protocol (`OffscreenRequest` / `OffscreenResponse`) is typed there
   too; `src/entrypoints/offscreen/main.ts` is a real WXT entrypoint, not a
   copied public script.
-- UI surfaces are React. The popup and saves page components take plain props so
-  they can be rendered in Vitest without an extension runtime. The hook file
-  (`Popup.tsx`, `Saves.tsx`) owns messaging.
+- UI surfaces are React. The popup component takes plain props so it can be
+  rendered in Vitest without an extension runtime. The hook file (`Popup.tsx`)
+  owns messaging. There is no separate saves page; the pin panel is the library.
 - Content-script UI renders inside one open shadow root (`#echomark-root`).
   Styles live in `src/content/overlay.css` and are injected with `?inline`.
-- Never open the saves page with `window.open`. Pages opened that way can lose
-  extension API bindings in Chromium. Send `{ kind: "open-topic" }` and let the
-  background call `browser.tabs.create`.
+- Open saved X posts with `{ kind: "open-url" }`; the background validates the
+  URL and navigates the sender tab in place with `browser.tabs.update`, so back
+  and forward keep working. Do not use `window.open` from the content script,
+  and do not open a separate EchoMark page.
 
 ## Adding a feature (the loop)
 
@@ -59,9 +60,9 @@ E2E conventions:
   graceful family/literal fallback. `tests/e2e/ai.spec.ts` is model-gated: it
   skips without the model, and with `bun run vendor` it proves the offscreen
   room, embedding backfill, concept catalog, and a real meaning match.
-- The persistent saved-topic pin and inbox are covered by
-  `tests/e2e/inbox.spec.ts`. Every matched topic enters the local inbox before
-  the toast gate; opening a topic removes it and starts the 7-day rest.
+- The pin and Visit Post library are covered by `tests/e2e/inbox.spec.ts`.
+  `tests/e2e/toast.spec.ts` covers the one-line toast, the 5-minute missed
+  inbox, and the direct saved-tweet link.
 - Ignition/celebration is covered by `tests/e2e/celebration.spec.ts`. It arms
   `echomarkIgnitionAt`, clears `echomarkLastFullSync`, and drives a real sync.
   Keep its sync settings fast but deterministic; the page refetches the fake
@@ -86,12 +87,13 @@ E2E conventions:
 - Clearing the library must cancel the bookmarks sync, dismiss the celebration
   and toast, clear the inbox, and stamp `echomarkLastFullSync` so nothing
   restarts auto-scroll. A new scan starts only from the first-run action.
-- The sync pill sits left of the pin; the pin moves above a toast. Keep those
-  boxes from overlapping.
-- The pin is a persistent inbox, not a missed-toast list. It stays while
-  `keepPinVisible` is on, badges new topics, clears a topic only when opened,
-  and never resets at midnight. Do not show internal matching language in the
-  UI; show the saved post it echoes and the action.
+- The sync pill sits left of the pin; the toast sits above the pin. The pin
+  must not move when a toast appears. Keep those boxes from overlapping.
+- The pin has two sections: **Missed** (toasts not acted on, 5-minute TTL) and
+  **Visit Post** (all classified topics). The pin stays while `keepPinVisible`
+  is on. The missed section disappears after 5 minutes; Visit Post remains. Do
+  not pre-render post counts in the pin. Do not show internal matching language
+  in the UI. The toast is one line plus a small View post link.
 - Label every control. Run the agent test in `tests/unit/popup-agent.test.tsx`
   after changing the popup.
 

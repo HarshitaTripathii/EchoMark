@@ -44,7 +44,6 @@ function props(
     onSync: vi.fn(),
     onSaveSettings: vi.fn(),
     onClear: vi.fn(),
-    onOpenTopic: vi.fn(),
     ...partial,
   };
 }
@@ -70,28 +69,11 @@ describe("PopupApp", () => {
     render(<PopupApp {...props()} />);
     expect(screen.getByText("12")).toBeInTheDocument();
     expect(screen.getByText("saved posts")).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: /Open Kubernetes/ }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: /Open @awscloud/ }),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Kubernetes")).toBeInTheDocument();
+    expect(screen.getByText("@awscloud")).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Sync now" }),
     ).toBeInTheDocument();
-  });
-
-  it("asks the background to open a topic", async () => {
-    const onOpenTopic = vi.fn();
-    const user = userEvent.setup();
-    render(<PopupApp {...props({ onOpenTopic })} />);
-
-    await user.click(screen.getByRole("button", { name: /Open Kubernetes/ }));
-
-    expect(onOpenTopic).toHaveBeenCalledWith({
-      keyword: "Kubernetes",
-      kind: "meaning",
-    });
   });
 
   it("saves settings from the collapsed settings panel", async () => {

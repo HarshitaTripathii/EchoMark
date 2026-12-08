@@ -8,7 +8,6 @@ export type Settings = {
   minGapBetweenToastsMinutes: number;
   quietAfterIgnoreHours: number;
   quietAfterClickDays: number;
-  inboxArchiveDays: number;
   toastLifetimeSeconds: number;
   syncPauseMs: number;
   syncMaxPages: number;
@@ -31,7 +30,6 @@ export const DEFAULT_SETTINGS: Settings = {
   minGapBetweenToastsMinutes: 3,
   quietAfterIgnoreHours: 24,
   quietAfterClickDays: 7,
-  inboxArchiveDays: 14,
   toastLifetimeSeconds: 8,
   syncPauseMs: 2000,
   syncMaxPages: 40,

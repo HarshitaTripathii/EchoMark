@@ -18,7 +18,7 @@ const library = [
   record("7", "osaka street food", [0, 1, 0, 0]),
 ];
 
-test("shows the library, opens a topic, and filters its saves", async ({
+test("shows the library and its topics", async ({
   context,
   extensionId,
 }) => {
@@ -28,47 +28,11 @@ test("shows the library, opens a topic, and filters its saves", async ({
 
   await expect(page.getByText("7", { exact: true })).toBeVisible();
   await expect(page.getByText("2 topics", { exact: true })).toBeVisible();
-
-  const topic = page.getByRole("button", { name: /Open kubernetes/i });
-  await expect(topic).toBeVisible();
-
-  const [savesPage] = await Promise.all([
-    context.waitForEvent("page"),
-    topic.click(),
-  ]);
-  await savesPage.waitForURL(/saves\.html/);
-
-  await expect(
-    savesPage.getByRole("heading", {
-      name: /Saved posts about kubernetes/i,
-    }),
-  ).toBeVisible();
-  await expect(savesPage.getByRole("link")).toHaveCount(4);
-  await expect(
-    savesPage.getByText("4 posts · newest saves first"),
-  ).toBeVisible();
-
-  const search = savesPage.getByRole("searchbox", {
-    name: "Search saved posts",
-  });
-  await search.fill("ingress");
-  await expect(savesPage.getByRole("link")).toHaveCount(1);
-  await expect(
-    savesPage.getByText("kubernetes ingress notes"),
-  ).toBeVisible();
-  await expect(
-    savesPage.getByText("1 post · newest saves first"),
-  ).toBeVisible();
-
-  await savesPage.getByRole("button", { name: "Clear search" }).click();
-  await expect(savesPage.getByRole("link")).toHaveCount(4);
-
-  // The background closes the tab, so the click can reject mid-action.
-  await Promise.allSettled([
-    savesPage.waitForEvent("close"),
-    savesPage.getByRole("button", { name: "Close this page" }).click(),
-  ]);
-  expect(savesPage.isClosed()).toBe(true);
+  await expect(page.getByText(/kubernetes/i).first()).toBeVisible();
+  await expect(page.getByText(/tokyo|food/i).first()).toBeVisible();
+  expect(
+    page.getByRole("button", { name: /Open kubernetes/i }),
+  ).toHaveCount(0);
 });
 
 test("persists settings and clears the library only after confirmation", async ({

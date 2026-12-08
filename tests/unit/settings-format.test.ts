@@ -4,7 +4,7 @@ import {
   applyFrequency,
   mergeSettings,
 } from "@/lib/settings";
-import { actionLabel, anchorLine, topicKey, wording } from "@/lib/format";
+import { actionLabel, topicKey, wording } from "@/lib/format";
 import type { Match } from "@/lib/types";
 
 describe("settings", () => {
@@ -47,22 +47,17 @@ const match: Match = {
     text: "EC2 autoscaling tips",
     authorHandle: "awscloud",
     authorName: "AWS Cloud",
+    url: "https://x.com/awscloud/status/1",
   },
 };
 
 describe("toast copy", () => {
-  it("names the topic and count", () => {
-    expect(wording(match)).toBe("You saved 4 posts about Kubernetes");
+  it("is one short line", () => {
+    expect(wording(match)).toBe("Saved post: Kubernetes");
     expect(
       wording({ ...match, kind: "author", keyword: "awscloud" }),
-    ).toBe("You saved 4 posts from @awscloud");
-  });
-
-  it("shows the saved post that triggered the echo", () => {
-    expect(anchorLine(match)).toBe(
-      "From your saves: “EC2 autoscaling tips”",
-    );
-    expect(actionLabel(match)).toBe("View 4 posts");
+    ).toBe("Saved post from @awscloud");
+    expect(actionLabel()).toBe("View post");
   });
 
   it("keys a topic by kind and name", () => {
