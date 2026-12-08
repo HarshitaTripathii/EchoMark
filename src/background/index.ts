@@ -23,6 +23,7 @@ import {
 
 const LAST_TOAST_KEY = "echomarkLastToastAt";
 const QUIET_KEY = "echomarkQuiet";
+let lastClearAt = 0;
 
 async function markTopicOpened(topic: string, kindOf: string): Promise<void> {
   const settings = await getSettings();
@@ -109,6 +110,8 @@ async function handleRequest(
       return getSyncStatus();
 
     case "start-sync": {
+      lastClearAt = 0;
+      await browser.storage.local.remove("echomarkClearAt");
       const count = await db.saves.count();
       if (count === 0) {
         await setStoredValue("echomarkIgnitionAt", Date.now());
@@ -168,16 +171,20 @@ async function handleRequest(
     }
 
     case "clear-library": {
+      lastClearAt = Date.now();
       await db.saves.clear();
       await clearInbox();
       await browser.storage.local.remove([
         "echomarkLastSync",
-        "echomarkLastFullSync",
         "echomarkSyncLive",
         "echomarkLastToastAt",
         "echomarkQuiet",
         "echomarkIgnitionAt",
       ]);
+      await browser.storage.local.set({
+        echomarkClearAt: lastClearAt,
+        echomarkLastFullSync: lastClearAt,
+      });
       return { ok: true };
     }
 
@@ -240,6 +247,10 @@ async function handleRequest(
     }
 
     case "bookmarks-response": {
+      const storedClearAt = await getStoredValue("echomarkClearAt", 0);
+      if (Date.now() - Math.max(lastClearAt, storedClearAt) < 5000) {
+        return { stored: 0, total: await db.saves.count() };
+      }
       const tweets = parseBookmarksJson(message.body);
       const stored = await saveNewTweets(tweets);
       await setStoredValue("echomarkLastSync", Date.now());

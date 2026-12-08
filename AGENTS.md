@@ -83,6 +83,11 @@ E2E conventions:
 - The overlay wrapper is `pointer-events: none`. Any new floating surface must
   opt back in with `pointer-events: auto`. The celebration dialog renders
   outside the overlay wrapper for exactly this reason.
+- Clearing the library must cancel the bookmarks sync, dismiss the celebration
+  and toast, clear the inbox, and stamp `echomarkLastFullSync` so nothing
+  restarts auto-scroll. A new scan starts only from the first-run action.
+- The sync pill sits left of the pin; the pin moves above a toast. Keep those
+  boxes from overlapping.
 - The pin is a persistent inbox, not a missed-toast list. It stays while
   `keepPinVisible` is on, badges new topics, clears a topic only when opened,
   and never resets at midnight. Do not show internal matching language in the

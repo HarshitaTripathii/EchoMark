@@ -243,7 +243,7 @@
 .echo-sync-pill {
   position: fixed;
   bottom: 16px;
-  right: var(--echo-right);
+  right: calc(var(--echo-right) + 48px);
   z-index: 1;
   display: flex;
   align-items: center;
@@ -299,7 +299,7 @@
 }
 
 .echo-recall-handle[data-toast="true"] {
-  translate: 0 -138px;
+  translate: 0 -170px;
 }
 
 .echo-recall-handle:hover {

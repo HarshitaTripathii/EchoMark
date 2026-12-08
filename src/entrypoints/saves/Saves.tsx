@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { browser } from "wxt/browser";
 import { sendMessage } from "@/lib/messages";
 import type { SaveRecord } from "@/lib/types";
 import { SavesApp } from "./SavesApp";
@@ -24,6 +25,17 @@ export function Saves() {
       .then((reply) => setTweets(reply?.tweets ?? []))
       .catch(() => setTweets([]));
   }, [topic, kind]);
+
+  useEffect(() => {
+    const onChanged = (
+      changes: Record<string, unknown>,
+      area: string,
+    ) => {
+      if (area === "local" && changes.echomarkClearAt) setTweets([]);
+    };
+    browser.storage.onChanged.addListener(onChanged);
+    return () => browser.storage.onChanged.removeListener(onChanged);
+  }, []);
 
   return (
     <SavesApp

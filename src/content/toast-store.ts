@@ -66,6 +66,12 @@ async function attempt(matches: Match[], index: number): Promise<void> {
   await attempt(matches, index + 1);
 }
 
+export function resetAfterClear(): void {
+  toaster.dismiss();
+  state = { activeId: null };
+  emit();
+}
+
 function showToast(match: Match) {
   let id = "";
   const anchor = anchorLine(match);

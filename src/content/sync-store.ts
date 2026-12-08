@@ -33,3 +33,8 @@ export function dismissCelebration(): void {
   setSyncState({ celebration: null });
 }
 
+export function resetAfterClear(): void {
+  state = { running: false, count: 0, celebration: null };
+  emit();
+}
+
