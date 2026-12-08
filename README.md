@@ -13,8 +13,10 @@ Built with **WXT + React + [ui-sdk](https://ui-sdk.dev)**.
    model), then by an editable family dictionary, then by exact words.
 3. While you scroll, it waits for a real reading pause. If the post in front of
    you matches a topic you have saved, it shows one small reminder.
-4. Reminders lead to a focused saves page: the posts you saved about that exact
-   topic, searchable, with links back to X.
+4. Every matched topic also lands in a persistent saved-topic pin. Opened topics
+   leave the pin; unopened topics stay until you open them or they archive.
+5. The pin opens a topic-wise list of everything you saved, searchable, with
+   links back to X.
 
 Everything stays in your browser. There is no server, no account, and no
 analytics.
@@ -73,7 +75,8 @@ It runs, in order:
    - settings persistence and the clear-library confirmation;
    - the first-scan primary action;
    - bookmark capture through the MAIN-world page hook;
-   - the in-page toast, its action, the recall handle, and explicit dismissal;
+   - the in-page toast, its action, the persistent saved-topic pin, and
+     explicit dismissal;
    - the first-sync celebration dialog, including focus, Escape, and starting
      the scroll;
    - the local MiniLM path when `bun run vendor` has been run: saves get
@@ -100,7 +103,7 @@ CI runs the same `bun run verify` in
 src/
   entrypoints/
     background.ts          service worker bootstrap
-    content/index.tsx      in-page React overlay (toast, recall, sync, celebration)
+    content/index.tsx      in-page React overlay (toast, pin, sync, celebration)
     page-hook.content.ts   MAIN-world fetch/XHR listener for X bookmark pages
     offscreen/             typed offscreen AI room (MiniLM)
     popup/                 primary UI: scan, library, topics, settings
@@ -111,7 +114,8 @@ src/
   content/
     bookmarks-sync.ts      politely scrolls bookmarks and reports progress
     reading-watcher.ts     detects a reading pause on the centered post
-    toast-store.ts         reminder session, queue, recall parking
+    toast-store.ts         calm one-at-a-time toast voice
+    inbox-store.ts         persistent saved-topic pin state
     overlay.css            isolated shadow-root styles
   lib/
     matcher.ts             pure three-road waterfall (tests)
@@ -129,6 +133,18 @@ tests/
   e2e/                     Playwright + seeded real extension
 ```
 
+## How reminders work
+- Only after a real reading pause (5s default; Settings: 3/5/8).
+- One toast at a time. Balanced spaces different topics by 3 minutes.
+- One reminder per topic per cooldown: 24 hours if ignored, 7 days if opened.
+- No hard daily cap. If many topics genuinely appear, each can speak once; the
+  pin remembers everything that did not get a toast.
+- The toast shows the saved post it echoes: *“From your saves: …”*
+- The pin stays on screen while **Settings → Keep pin on screen** is on. It
+  shows a badge for new topics; clicking a topic opens its saves and clears it.
+- Unopened topics archive from the pin after 14 days; the saved posts remain in
+  the library.
+
 ## Design rules
 
 - The primary action owns the top of the popup. First run: **Scan my saved
@@ -139,6 +155,9 @@ tests/
 - One accent (amber) for the action that matters; everything else is quiet.
 - All interactive widgets come from ui-sdk so keyboard, focus, ARIA, and agent
   access are not hand-rolled.
+- Never show internal matching language (meaning percentage, family/word road,
+  strategy). Show only what the person needs: the topic, the saved post it
+  echoes, and the action.
 - Reduced motion is respected; every control has a visible focus ring.
 
 ## Privacy

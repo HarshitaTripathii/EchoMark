@@ -13,6 +13,13 @@ export function Saves() {
     document.title = topic
       ? `EchoMark — saved posts about ${topic}`
       : "EchoMark — saved posts";
+    if (topic) {
+      sendMessage({
+        kind: "mark-topic-opened",
+        topic,
+        kindOf: kind,
+      }).catch(() => {});
+    }
     sendMessage({ kind: "get-topic-tweets", topic, kindOf: kind })
       .then((reply) => setTweets(reply?.tweets ?? []))
       .catch(() => setTweets([]));

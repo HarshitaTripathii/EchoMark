@@ -20,17 +20,35 @@ export type Topic = {
   keywords: string[];
 };
 
+export type MatchAnchor = {
+  id: string;
+  text: string;
+  authorHandle: string;
+  authorName: string;
+};
+
 export type Match = {
   keyword: string;
   kind: "meaning" | "author";
   strength: number;
   count: number;
   road: "meaning" | "family" | "literal";
+  anchor?: MatchAnchor;
 };
 
 export type Road = Match["road"] | "none";
 
 export type Concept = { name: string; embedding: number[] };
+
+export type InboxItem = {
+  key: string;
+  keyword: string;
+  kind: "meaning" | "author";
+  count: number;
+  firstMatchedAt: number;
+  lastMatchedAt: number;
+  anchor?: MatchAnchor;
+};
 
 export type LibraryOverview = {
   count: number;

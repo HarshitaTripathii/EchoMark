@@ -31,6 +31,7 @@ const saves = [
   record("2", "kubernetes scaling notes", [1, 0, 0, 0]),
 ];
 
+
 async function openX(
   context: Parameters<typeof openPopup>[0],
   extensionId: string,
@@ -56,13 +57,13 @@ test("shows a reminder and opens the matching saves", async ({
 
   await expect(
     xPage.locator('[data-slot="toast-title"]', {
-      hasText: "You have 2 saved posts about kubernetes",
+      hasText: "You saved 2 posts about kubernetes",
     }),
   ).toBeVisible({ timeout: 20_000 });
 
   const [savesPage] = await Promise.all([
     context.waitForEvent("page"),
-    xPage.getByRole("button", { name: "View saved posts" }).click(),
+    xPage.getByRole("button", { name: "View 2 posts" }).click(),
   ]);
   await savesPage.waitForURL(/saves\.html/);
 
@@ -74,7 +75,7 @@ test("shows a reminder and opens the matching saves", async ({
   await expect(savesPage.getByRole("link")).toHaveCount(2);
 });
 
-test("parks an ignored reminder in the recall handle", async ({
+test("an ignored reminder stays in the saved-topic pin", async ({
   context,
   extensionId,
 }) => {
@@ -82,20 +83,25 @@ test("parks an ignored reminder in the recall handle", async ({
 
   await expect(
     xPage.locator('[data-slot="toast-title"]', {
-      hasText: "You have 2 saved posts about kubernetes",
+      hasText: "You saved 2 posts about kubernetes",
     }),
   ).toBeVisible({ timeout: 20_000 });
 
-  const handle = xPage.getByRole("button", { name: "1 missed reminder" });
-  await expect(handle).toBeVisible({ timeout: 15_000 });
+  await expect(xPage.locator('[data-slot="toast-title"]')).toHaveCount(0, {
+    timeout: 15_000,
+  });
 
-  await handle.click();
-  await expect(xPage.getByText("Missed reminders")).toBeVisible();
+  const pin = xPage.getByRole("button", {
+    name: "Saved topics, 1 new",
+  });
+  await expect(pin).toBeVisible();
+  await pin.click();
+  await expect(xPage.getByText("Saved topics")).toBeVisible();
 
   const [savesPage] = await Promise.all([
     context.waitForEvent("page"),
     xPage
-      .getByRole("button", { name: /You have 2 saved posts about kubernetes/ })
+      .getByRole("button", { name: /kubernetes.*saved posts/ })
       .click(),
   ]);
   await savesPage.waitForURL(/saves\.html/);
@@ -106,7 +112,7 @@ test("parks an ignored reminder in the recall handle", async ({
   ).toBeVisible();
 });
 
-test("an explicitly dismissed reminder does not park in the recall handle", async ({
+test("dismissing the toast still keeps the topic in the pin", async ({
   context,
   extensionId,
 }) => {
@@ -114,7 +120,7 @@ test("an explicitly dismissed reminder does not park in the recall handle", asyn
 
   await expect(
     xPage.locator('[data-slot="toast-title"]', {
-      hasText: "You have 2 saved posts about kubernetes",
+      hasText: "You saved 2 posts about kubernetes",
     }),
   ).toBeVisible({ timeout: 20_000 });
 
@@ -125,8 +131,7 @@ test("an explicitly dismissed reminder does not park in the recall handle", asyn
   await expect(
     xPage.locator('[data-slot="toast-title"]'),
   ).toHaveCount(0);
-  await xPage.waitForTimeout(3500);
   await expect(
-    xPage.getByRole("button", { name: /missed reminder/ }),
-  ).toHaveCount(0);
+    xPage.getByRole("button", { name: "Saved topics, 1 new" }),
+  ).toBeVisible();
 });

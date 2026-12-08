@@ -103,9 +103,9 @@ test("persists settings and clears the library only after confirmation", async (
     .toBe("rare");
   const stored = await readStorage(page, ["echomarkSettings"]);
   expect(
-    (stored.echomarkSettings as { maxToastsPerSession?: number })
-      .maxToastsPerSession,
-  ).toBe(1);
+    (stored.echomarkSettings as { minGapBetweenToastsMinutes?: number })
+      .minGapBetweenToastsMinutes,
+  ).toBe(5);
 
   await page.getByRole("button", { name: "Clear library" }).click();
   const dialog = page.getByRole("alertdialog");

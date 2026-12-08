@@ -1,27 +1,18 @@
 import { createToaster } from "@ui-sdk/react/toast";
 import { sendMessage } from "../lib/messages";
-import { topicKey, whyLine, wording } from "../lib/format";
+import { actionLabel, anchorLine, wording } from "../lib/format";
 import { DEFAULT_SETTINGS, type Settings } from "../lib/settings";
 import type { Match } from "../lib/types";
 
 export const toaster = createToaster();
 
-export type MissedToast = { id: string; match: Match };
-
 type ToastUIState = {
   activeId: string | null;
-  missed: MissedToast[];
 };
 
-let state: ToastUIState = { activeId: null, missed: [] };
+let state: ToastUIState = { activeId: null };
 const listeners = new Set<() => void>();
-
 let settings: Settings = DEFAULT_SETTINGS;
-let toastedCounts = new Map<string, number>();
-let toastsThisSession = 0;
-let lastToastShownAt = 0;
-let handleTimer: ReturnType<typeof setTimeout> | undefined;
-let missedSequence = 0;
 
 function emit() {
   for (const listener of listeners) listener();
@@ -41,31 +32,7 @@ export function getToastSnapshot(): ToastUIState {
   return state;
 }
 
-function keepRecallHandleAlive() {
-  if (handleTimer) clearTimeout(handleTimer);
-  handleTimer = setTimeout(() => {
-    setState({ missed: [] });
-  }, settings.recallHandleSeconds * 1000);
-}
-
-function park(match: Match) {
-  const key = topicKey(match);
-  if (state.missed.some((item) => topicKey(item.match) === key)) return;
-  const missed = [
-    ...state.missed,
-    { id: `missed-${++missedSequence}`, match },
-  ].slice(-5);
-  setState({ missed });
-  keepRecallHandleAlive();
-}
-
-
 function openTopic(match: Match) {
-  sendMessage({
-    kind: "toast-clicked",
-    topic: match.keyword,
-    kindOf: match.kind,
-  }).catch(() => {});
   sendMessage({
     kind: "open-topic",
     topic: match.keyword,
@@ -73,73 +40,45 @@ function openTopic(match: Match) {
   }).catch(() => {});
 }
 
-export function recallMissed(item: MissedToast) {
-  openTopic(item.match);
-  const missed = state.missed.filter((candidate) => candidate.id !== item.id);
-  setState({ missed });
-  if (missed.length === 0 && handleTimer) {
-    clearTimeout(handleTimer);
-    handleTimer = undefined;
-  }
-}
-
-
 export function tryToast(matches: Match[], nextSettings: Settings): void {
   settings = nextSettings;
   if (!settings.remindersEnabled) return;
   if (!matches || matches.length === 0) return;
+  if (state.activeId) return; // one voice at a time
+  void attempt(matches, 0);
+}
 
-  if (toastsThisSession >= settings.maxToastsPerSession) return;
-  if (
-    Date.now() - lastToastShownAt <
-    settings.minGapBetweenToastsMinutes * 60_000
-  ) {
+async function attempt(matches: Match[], index: number): Promise<void> {
+  const match = matches[index];
+  if (!match) return;
+
+  const reply = await sendMessage({
+    kind: "toast-request",
+    topic: match.keyword,
+    kindOf: match.kind,
+  }).catch(() => null);
+
+  if (reply?.allowed) {
+    showToast(match);
     return;
   }
-
-  const top = matches.find(
-    (match) =>
-      (toastedCounts.get(topicKey(match)) ?? 0) <
-      settings.toastsPerTopicPerSession,
-  );
-  if (!top) return;
-
-  sendMessage({
-    kind: "toast-request",
-    topic: top.keyword,
-    kindOf: top.kind,
-  })
-    .then((reply) => {
-      if (!reply?.allowed) return;
-      const key = topicKey(top);
-      toastedCounts.set(key, (toastedCounts.get(key) ?? 0) + 1);
-      toastsThisSession++;
-      lastToastShownAt = Date.now();
-      showToast(top);
-    })
-    .catch(() => {});
+  if (reply?.reason === "gap" || reply?.reason === "reminders-off") return;
+  await attempt(matches, index + 1);
 }
 
 function showToast(match: Match) {
   let id = "";
+  const anchor = anchorLine(match);
   id = toaster(wording(match), {
-    description: whyLine(match),
+    ...(anchor ? { description: anchor } : {}),
     duration: settings.toastLifetimeSeconds * 1000,
     action: {
-      label: "View saved posts",
+      label: actionLabel(match),
       onAction: () => openTopic(match),
     },
-    onDismiss: ({ reason }) => {
+    onDismiss: () => {
       if (state.activeId === id) setState({ activeId: null });
-      if (
-        reason === "timeout" ||
-        reason === "imperative" ||
-        reason === "swipe"
-      ) {
-        park(match);
-      }
     },
   });
   setState({ activeId: id });
 }
-

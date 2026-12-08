@@ -5,15 +5,21 @@ export function topicKey(match: Pick<Match, "kind" | "keyword">): string {
 }
 
 export function wording(match: Match): string {
+  const posts = match.count === 1 ? "post" : "posts";
   return match.kind === "author"
-    ? `You've saved ${match.count} posts from @${match.keyword}`
-    : `You have ${match.count} saved posts about ${match.keyword}`;
+    ? `You saved ${match.count} ${posts} from @${match.keyword}`
+    : `You saved ${match.count} ${posts} about ${match.keyword}`;
 }
 
-export function whyLine(match: Match): string {
-  if (match.road === "meaning") return `Matched by meaning · ${match.strength}%`;
-  if (match.road === "family") return "Matched by topic family";
-  return "Matched by an exact topic word";
+export function actionLabel(match: Match): string {
+  return `View ${match.count} ${match.count === 1 ? "post" : "posts"}`;
+}
+
+export function anchorLine(match: Match): string | undefined {
+  const text = match.anchor?.text.replace(/\s+/g, " ").trim();
+  if (!text) return undefined;
+  const short = text.length > 92 ? `${text.slice(0, 89).trimEnd()}…` : text;
+  return `From your saves: “${short}”`;
 }
 
 export function relativeTime(timestamp: number | null): string {
