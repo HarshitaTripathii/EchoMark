@@ -10,10 +10,10 @@ const xPageHtml = `<!doctype html>
 </html>`;
 
 const saves = [
-  record("1", "kubernetes scaling guide", [1, 0, 0, 0]),
-  record("2", "kubernetes ingress notes", [1, 0, 0, 0]),
-  record("3", "ui design systems", [0, 1, 0, 0]),
-  record("4", "ui typography guide", [0, 1, 0, 0]),
+  record("1", "kubernetes scaling runtime", [1, 0, 0, 0]),
+  record("2", "kubernetes ingress routing", [1, 0, 0, 0]),
+  record("3", "ui typography systems", [0, 1, 0, 0]),
+  record("4", "ui color hierarchy", [0, 1, 0, 0]),
 ];
 
 async function analyze(page: Page, text: string) {
@@ -57,12 +57,12 @@ test("the saved-topic pin persists and clears only when a topic is opened", asyn
   ).toBeVisible();
 
   const helper = await openPopup(context, extensionId);
-  await analyze(helper, "kubernetes scaling guide");
+  await analyze(helper, "kubernetes scaling runtime");
   await expect(
     xPage.getByRole("button", { name: "Saved topics, 1 new" }),
   ).toBeVisible({ timeout: 10_000 });
 
-  await analyze(helper, "ui design systems");
+  await analyze(helper, "ui typography systems");
   await expect(
     xPage.getByRole("button", { name: "Saved topics, 2 new" }),
   ).toBeVisible({ timeout: 10_000 });
@@ -89,7 +89,7 @@ test("the saved-topic pin persists and clears only when a topic is opened", asyn
   ).toBeVisible({ timeout: 10_000 });
 
   // Opening a topic starts its 7-day rest; the same topic is not re-added.
-  await analyze(helper, "kubernetes scaling guide");
+  await analyze(helper, "kubernetes scaling runtime");
   await xPage.waitForTimeout(500);
   await expect(
     xPage.getByRole("button", { name: "Saved topics, 1 new" }),
@@ -98,7 +98,7 @@ test("the saved-topic pin persists and clears only when a topic is opened", asyn
   await xPage.getByRole("button", { name: "Saved topics, 1 new" }).click();
   const [uiPage] = await Promise.all([
     context.waitForEvent("page"),
-    xPage.getByRole("button", { name: /design.*saved posts/ }).click(),
+    xPage.getByRole("button", { name: /typography.*saved posts/ }).click(),
   ]);
   await uiPage.waitForURL(/saves\.html/);
   await uiPage.close();
