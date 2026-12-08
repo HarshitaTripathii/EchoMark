@@ -8,6 +8,7 @@ import { celebrate, setSyncState } from "./sync-store";
 const ONE_HOUR_MS = 60 * 60 * 1000;
 
 let syncing = false;
+let cancelRequested = false;
 let emptyPagesInARow = 0;
 let capturedTotal = 0;
 let lastBatchAt = 0;
@@ -50,9 +51,14 @@ function heartbeat(running: boolean): void {
   );
 }
 
+export function cancelBookmarksSync(): void {
+  cancelRequested = true;
+}
+
 async function syncBookmarksPage(ctx: ContentScriptContext): Promise<void> {
   if (syncing || !onBookmarksPage()) return;
   syncing = true;
+  cancelRequested = false;
   emptyPagesInARow = 0;
   lastBatchAt = 0;
 
@@ -69,10 +75,11 @@ async function syncBookmarksPage(ctx: ContentScriptContext): Promise<void> {
 
   try {
     for (let page = 0; page < settings.syncMaxPages; page++) {
-      if (!ctx.isValid) break;
+      if (!ctx.isValid || cancelRequested) break;
       scrollDown();
       await sleep(ctx, settings.syncPauseMs);
 
+      if (cancelRequested) break;
       if (emptyPagesInARow >= 2) break;
       if (
         lastBatchAt > 0 &&
@@ -84,6 +91,7 @@ async function syncBookmarksPage(ctx: ContentScriptContext): Promise<void> {
       if (!onBookmarksPage()) break;
     }
 
+    if (cancelRequested) return;
     await browser.storage.local.set({ echomarkLastFullSync: Date.now() });
 
     if (capturedTotal === 0) {

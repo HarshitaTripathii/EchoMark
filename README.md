@@ -144,6 +144,10 @@ tests/
   shows a badge for new topics; clicking a topic opens its saves and clears it.
 - Unopened topics archive from the pin after 14 days; the saved posts remain in
   the library.
+- **Clear library** stops any scan that is running, dismisses the celebration or
+  visible reminder, clears the pin, and returns the popup to first-run. It does
+  not restart auto-scroll; a new scan starts only when you press **Scan my saved
+  posts** again.
 
 ## Design rules
 

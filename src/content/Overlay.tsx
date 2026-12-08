@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { browser } from "wxt/browser";
 import { Button } from "@ui-sdk/react/button";
 import {
   Dialog,
@@ -81,6 +82,20 @@ export function Overlay() {
   useEffect(() => {
     if (!showPin && panelOpen) setPanelOpen(false);
   }, [showPin, panelOpen]);
+
+  useEffect(() => {
+    const onChanged = (
+      changes: Record<string, unknown>,
+      area: string,
+    ) => {
+      if (area === "local" && changes.echomarkClearAt) {
+        setPanelOpen(false);
+        setTopics([]);
+      }
+    };
+    browser.storage.onChanged.addListener(onChanged);
+    return () => browser.storage.onChanged.removeListener(onChanged);
+  }, []);
 
   useEffect(() => {
     if (hasToast && panelOpen) setPanelOpen(false);
