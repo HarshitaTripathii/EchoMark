@@ -59,6 +59,9 @@ E2E conventions:
   graceful family/literal fallback. `tests/e2e/ai.spec.ts` is model-gated: it
   skips without the model, and with `bun run vendor` it proves the offscreen
   room, embedding backfill, concept catalog, and a real meaning match.
+- The persistent saved-topic pin and inbox are covered by
+  `tests/e2e/inbox.spec.ts`. Every matched topic enters the local inbox before
+  the toast gate; opening a topic removes it and starts the 7-day rest.
 - Ignition/celebration is covered by `tests/e2e/celebration.spec.ts`. It arms
   `echomarkIgnitionAt`, clears `echomarkLastFullSync`, and drives a real sync.
   Keep its sync settings fast but deterministic; the page refetches the fake
@@ -80,6 +83,10 @@ E2E conventions:
 - The overlay wrapper is `pointer-events: none`. Any new floating surface must
   opt back in with `pointer-events: auto`. The celebration dialog renders
   outside the overlay wrapper for exactly this reason.
+- The pin is a persistent inbox, not a missed-toast list. It stays while
+  `keepPinVisible` is on, badges new topics, clears a topic only when opened,
+  and never resets at midnight. Do not show internal matching language in the
+  UI; show the saved post it echoes and the action.
 - Label every control. Run the agent test in `tests/unit/popup-agent.test.tsx`
   after changing the popup.
 

@@ -278,6 +278,25 @@ function SettingsPanel({
           </Field>
 
           <Field className="setting">
+            <div className="setting-inline">
+              <div className="setting-copy">
+                <FieldLabel>Keep pin on screen</FieldLabel>
+                <FieldDescription>
+                  Keep your saved-topic pin visible while you scroll.
+                </FieldDescription>
+              </div>
+              <Switch
+                checked={settings.keepPinVisible}
+                onCheckedChange={(checked) =>
+                  onSaveSettings({ keepPinVisible: checked })
+                }
+              >
+                <SwitchThumb />
+              </Switch>
+            </div>
+          </Field>
+
+          <Field className="setting">
             <FieldLabel>Reminder frequency</FieldLabel>
             <SegmentedControl
               value={settings.reminderFrequency}

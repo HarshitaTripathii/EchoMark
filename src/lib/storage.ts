@@ -1,5 +1,6 @@
 import { browser } from "wxt/browser";
 import {
+  applyFrequency,
   DEFAULT_SETTINGS,
   mergeSettings,
   type Settings,
@@ -15,7 +16,8 @@ export async function getSettings(): Promise<Settings> {
 export async function saveSettings(
   patch: Partial<Settings>,
 ): Promise<Settings> {
-  const next = mergeSettings({ ...(await getSettings()), ...patch });
+  const merged = mergeSettings({ ...(await getSettings()), ...patch });
+  const next = patch.reminderFrequency ? applyFrequency(merged) : merged;
   await browser.storage.local.set({ [SETTINGS_KEY]: next });
   return next;
 }

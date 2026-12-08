@@ -1,26 +1,32 @@
 import { browser } from "wxt/browser";
 import type { Concept } from "./types";
 
-let familiesCache: Map<string, string> | null = null;
+export type FamilyIndex = {
+  wordToFamily: Map<string, string>;
+  familyWords: Map<string, string[]>;
+};
 
-export async function loadFamilies(): Promise<Map<string, string>> {
+let familiesCache: FamilyIndex | null = null;
+
+export async function loadFamilies(): Promise<FamilyIndex> {
   if (familiesCache) return familiesCache;
-  const map = new Map<string, string>();
+  const wordToFamily = new Map<string, string>();
+  const familyWords = new Map<string, string[]>();
   try {
     const url = browser.runtime.getURL("/families.json");
     const response = await fetch(url);
     const json = (await response.json()) as Record<string, string[]>;
     for (const family of Object.keys(json)) {
       if (family.startsWith("_")) continue;
-      for (const word of json[family] ?? []) {
-        map.set(word.toLowerCase(), family);
-      }
+      const words = (json[family] ?? []).map((word) => word.toLowerCase());
+      familyWords.set(family, words);
+      for (const word of words) wordToFamily.set(word, family);
     }
   } catch {
     // The family road is optional; the literal road still works.
   }
-  familiesCache = map;
-  return map;
+  familiesCache = { wordToFamily, familyWords };
+  return familiesCache;
 }
 
 export function clearFamiliesCache(): void {

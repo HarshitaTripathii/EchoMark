@@ -1,5 +1,6 @@
 import { browser } from "wxt/browser";
 import type {
+  InboxItem,
   LibraryOverview,
   Match,
   SaveRecord,
@@ -27,13 +28,14 @@ export type BackgroundRequest =
   | { kind: "start-sync" }
   | { kind: "clear-library" }
   | { kind: "open-topic"; topic: string; kindOf: string }
+  | { kind: "mark-topic-opened"; topic: string; kindOf: string }
+  | { kind: "get-inbox" }
   | { kind: "close-current-tab" }
   | { kind: "get-topic-tweets"; topic: string; kindOf: string }
   | { kind: "analyze-tweet"; text: string; handle: string; id: string }
   | { kind: "bookmarks-response"; body: unknown }
   | { kind: "sync-heartbeat"; running: boolean; count: number }
   | { kind: "toast-request"; topic: string; kindOf: string }
-  | { kind: "toast-clicked"; topic: string; kindOf: string }
   | { kind: "get-sync-status" };
 
 export type BackgroundResponse = {
@@ -43,13 +45,14 @@ export type BackgroundResponse = {
   "start-sync": { ok: boolean };
   "clear-library": { ok: boolean };
   "open-topic": { ok: boolean };
+  "mark-topic-opened": { ok: boolean };
+  "get-inbox": { items: InboxItem[]; keepPinVisible: boolean };
   "close-current-tab": { ok: boolean };
   "get-topic-tweets": { tweets: SaveRecord[] };
   "analyze-tweet": { matches: Match[]; road: string };
   "bookmarks-response": { stored: number; total: number };
   "sync-heartbeat": boolean;
   "toast-request": { allowed: boolean; reason?: string };
-  "toast-clicked": boolean;
   "get-sync-status": SyncStatus;
 };
 

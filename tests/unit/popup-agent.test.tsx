@@ -75,6 +75,7 @@ describe("agent bridge", () => {
       "Sync now",
       "EchoMark settings",
       "Reminders while scrolling",
+      "Keep pin on screen",
       "Reminder frequency",
       "Reading pause",
       "Clear library",

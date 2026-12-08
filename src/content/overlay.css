@@ -258,7 +258,7 @@
   pointer-events: auto;
 }
 
-/* ── Recall handle ────────────────────────────────────────── */
+/* ── Saved-topic pin ──────────────────────────────────────── */
 
 .echo-recall {
   position: fixed;
@@ -286,13 +286,25 @@
   cursor: pointer;
   box-shadow: 0 12px 30px -10px rgba(0, 0, 0, 0.9);
   pointer-events: auto;
+  translate: 0 0;
   transition:
+    translate 220ms var(--echo-ease-out),
     transform 140ms var(--echo-ease-out),
-    border-color 140ms var(--echo-ease-out);
+    border-color 140ms var(--echo-ease-out),
+    opacity 140ms var(--echo-ease-out);
+}
+
+.echo-recall-handle[data-empty="true"] {
+  opacity: 0.82;
+}
+
+.echo-recall-handle[data-toast="true"] {
+  translate: 0 -138px;
 }
 
 .echo-recall-handle:hover {
   border-color: var(--echo-accent);
+  opacity: 1;
 }
 
 .echo-recall-handle:active {
@@ -322,6 +334,10 @@
 
 .echo-recall-panel {
   width: 300px;
+  max-height: min(430px, 62vh);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--echo-line) transparent;
   padding: 6px;
   border: 1px solid var(--echo-line);
   border-radius: 14px;
@@ -371,33 +387,63 @@
   height: 12px;
 }
 
-.echo-recall-item {
+.echo-inbox-row {
   width: 100%;
-  padding: 9px 8px;
+  min-height: 38px;
+  padding: 8px;
   border: 0;
   border-radius: 9px;
   background: transparent;
   color: var(--echo-text);
   text-align: left;
   display: flex;
-  flex-direction: column;
-  gap: 2px;
+  align-items: center;
+  gap: 8px;
   cursor: pointer;
 }
 
-.echo-recall-item:hover {
+.echo-inbox-row:hover {
   background: var(--echo-surface-2);
 }
 
-.echo-recall-item strong {
+.echo-inbox-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 12px;
   font-weight: 560;
   line-height: 1.35;
 }
 
-.echo-recall-item span {
+.echo-inbox-count {
   font-size: 10.5px;
-  color: var(--echo-accent);
+  color: var(--echo-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.echo-inbox-chevron {
+  width: 13px;
+  height: 13px;
+  color: var(--echo-faint);
+  flex: none;
+}
+
+.echo-new-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--echo-accent);
+  flex: none;
+}
+
+.echo-inbox-empty {
+  padding: 16px 10px;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--echo-faint);
+  text-align: center;
 }
 
 /* ── Celebration ──────────────────────────────────────────── */

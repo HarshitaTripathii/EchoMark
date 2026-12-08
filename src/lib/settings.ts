@@ -3,12 +3,12 @@ export type ReminderFrequency = "rare" | "balanced" | "often";
 export type Settings = {
   readingPauseSeconds: number;
   remindersEnabled: boolean;
+  keepPinVisible: boolean;
   reminderFrequency: ReminderFrequency;
-  maxToastsPerSession: number;
   minGapBetweenToastsMinutes: number;
-  toastsPerTopicPerSession: number;
   quietAfterIgnoreHours: number;
   quietAfterClickDays: number;
+  inboxArchiveDays: number;
   toastLifetimeSeconds: number;
   syncPauseMs: number;
   syncMaxPages: number;
@@ -20,19 +20,18 @@ export type Settings = {
   topicsShownInPopup: number;
   meaningMatchPercent: number;
   minSavesForMatch: number;
-  recallHandleSeconds: number;
   uiRightOffsetPx: number;
 };
 
 export const DEFAULT_SETTINGS: Settings = {
   readingPauseSeconds: 5,
   remindersEnabled: true,
+  keepPinVisible: true,
   reminderFrequency: "balanced",
-  maxToastsPerSession: 3,
-  minGapBetweenToastsMinutes: 10,
-  toastsPerTopicPerSession: 1,
+  minGapBetweenToastsMinutes: 3,
   quietAfterIgnoreHours: 24,
   quietAfterClickDays: 7,
+  inboxArchiveDays: 14,
   toastLifetimeSeconds: 8,
   syncPauseMs: 2000,
   syncMaxPages: 40,
@@ -42,44 +41,27 @@ export const DEFAULT_SETTINGS: Settings = {
   clusterSimilarityPercent: 50,
   conceptMatchPercent: 42,
   topicsShownInPopup: 10,
-  meaningMatchPercent: 45,
+  meaningMatchPercent: 50,
   minSavesForMatch: 2,
-  recallHandleSeconds: 60,
   uiRightOffsetPx: 104,
 };
 
 const FREQUENCY: Record<
   ReminderFrequency,
-  Pick<
-    Settings,
-    | "maxToastsPerSession"
-    | "minGapBetweenToastsMinutes"
-    | "toastsPerTopicPerSession"
-  >
+  Pick<Settings, "minGapBetweenToastsMinutes">
 > = {
-  rare: {
-    maxToastsPerSession: 1,
-    minGapBetweenToastsMinutes: 30,
-    toastsPerTopicPerSession: 1,
-  },
-  balanced: {
-    maxToastsPerSession: 3,
-    minGapBetweenToastsMinutes: 10,
-    toastsPerTopicPerSession: 1,
-  },
-  often: {
-    maxToastsPerSession: 8,
-    minGapBetweenToastsMinutes: 3,
-    toastsPerTopicPerSession: 2,
-  },
+  rare: { minGapBetweenToastsMinutes: 5 },
+  balanced: { minGapBetweenToastsMinutes: 3 },
+  often: { minGapBetweenToastsMinutes: 1 },
 };
 
 export function mergeSettings(
   partial: Partial<Settings> | null | undefined,
 ): Settings {
-  const merged = { ...DEFAULT_SETTINGS, ...(partial ?? {}) };
-  const frequency = FREQUENCY[merged.reminderFrequency];
-  if (frequency) Object.assign(merged, frequency);
-  return merged;
+  return { ...DEFAULT_SETTINGS, ...(partial ?? {}) };
 }
 
+export function applyFrequency(settings: Settings): Settings {
+  const preset = FREQUENCY[settings.reminderFrequency];
+  return preset ? { ...settings, ...preset } : settings;
+}

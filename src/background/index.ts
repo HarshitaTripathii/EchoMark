@@ -14,9 +14,25 @@ import { buildTopicsFromSaves } from "../lib/topics";
 import type { BackgroundRequest } from "../lib/messages";
 import type { LibraryOverview, SyncStatus, Topic } from "../lib/types";
 import { embedBackfill, embedTexts } from "./offscreen";
+import {
+  clearInbox,
+  getInbox,
+  removeInboxItem,
+  upsertInbox,
+} from "./inbox";
 
 const LAST_TOAST_KEY = "echomarkLastToastAt";
 const QUIET_KEY = "echomarkQuiet";
+
+async function markTopicOpened(topic: string, kindOf: string): Promise<void> {
+  const settings = await getSettings();
+  const key = `${kindOf}:${topic}`;
+  const saved = await browser.storage.local.get(QUIET_KEY);
+  const quiet = (saved[QUIET_KEY] as Record<string, number>) ?? {};
+  quiet[key] = Date.now() + settings.quietAfterClickDays * 86_400_000;
+  await browser.storage.local.set({ [QUIET_KEY]: quiet });
+  await removeInboxItem(key);
+}
 
 async function buildTopicsFor(
   minTweets?: number,
@@ -119,6 +135,7 @@ async function handleRequest(
     }
 
     case "open-topic": {
+      await markTopicOpened(message.topic, message.kindOf);
       const query = new URLSearchParams({
         topic: message.topic,
         kind: message.kindOf,
@@ -127,6 +144,17 @@ async function handleRequest(
         url: browser.runtime.getURL(`/saves.html?${query.toString()}`),
       });
       return { ok: true };
+    }
+
+    case "mark-topic-opened": {
+      await markTopicOpened(message.topic, message.kindOf);
+      return { ok: true };
+    }
+
+    case "get-inbox": {
+      const settings = await getSettings();
+      const items = await getInbox(settings.inboxArchiveDays);
+      return { items, keepPinVisible: settings.keepPinVisible };
     }
 
     case "close-current-tab": {
@@ -141,6 +169,7 @@ async function handleRequest(
 
     case "clear-library": {
       await db.saves.clear();
+      await clearInbox();
       await browser.storage.local.remove([
         "echomarkLastSync",
         "echomarkLastFullSync",
@@ -168,7 +197,7 @@ async function handleRequest(
     }
 
     case "analyze-tweet": {
-      const [settings, saves, concepts, families] = await Promise.all([
+      const [settings, saves, concepts, familyIndex] = await Promise.all([
         getSettings(),
         db.saves.toArray(),
         getStoredConcepts(),
@@ -189,7 +218,8 @@ async function handleRequest(
         currentVector: vectors[0] ?? null,
         topics,
         savesById,
-        families,
+        families: familyIndex.wordToFamily,
+        familyWords: familyIndex.familyWords,
         meaningMatchPercent: settings.meaningMatchPercent,
         minSavesForMatch: settings.minSavesForMatch,
       });
@@ -205,6 +235,7 @@ async function handleRequest(
                 .join(", ")
             : ""),
       );
+      await upsertInbox(result.matches, settings.inboxArchiveDays);
       return { matches: result.matches, road: result.road };
     }
 
@@ -251,16 +282,6 @@ async function handleRequest(
         [LAST_TOAST_KEY]: now,
       });
       return { allowed: true };
-    }
-
-    case "toast-clicked": {
-      const settings = await getSettings();
-      const key = `${message.kindOf}:${message.topic}`;
-      const saved = await browser.storage.local.get(QUIET_KEY);
-      const quiet = (saved[QUIET_KEY] as Record<string, number>) ?? {};
-      quiet[key] = Date.now() + settings.quietAfterClickDays * 86_400_000;
-      await browser.storage.local.set({ [QUIET_KEY]: quiet });
-      return true;
     }
 
     default:

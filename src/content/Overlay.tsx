@@ -18,20 +18,42 @@ import {
   ToastRegion,
   ToastTitle,
 } from "@ui-sdk/react/toast";
-import { CloseIcon, EchoMark, PinIcon } from "@/components/icons";
-import { whyLine, wording } from "@/lib/format";
+import {
+  ChevronRightIcon,
+  CloseIcon,
+  EchoMark,
+  PinIcon,
+} from "@/components/icons";
+import { sendMessage } from "@/lib/messages";
+import { topicKey } from "@/lib/format";
+import type { InboxItem, Topic } from "@/lib/types";
 import {
   getToastSnapshot,
-  recallMissed,
   subscribeToasts,
   toaster,
-  type MissedToast,
 } from "./toast-store";
+import {
+  getInboxSnapshot,
+  openInboxItem,
+  openTopic,
+  refreshInbox,
+  subscribeInbox,
+} from "./inbox-store";
 import {
   dismissCelebration,
   getSyncSnapshot,
   subscribeSync,
 } from "./sync-store";
+
+type Row = {
+  key: string;
+  keyword: string;
+  kind: "meaning" | "author";
+  label: string;
+  count: number;
+  isNew: boolean;
+  item?: InboxItem;
+};
 
 export function Overlay() {
   const toastState = useSyncExternalStore(
@@ -44,30 +66,77 @@ export function Overlay() {
     getSyncSnapshot,
     getSyncSnapshot,
   );
-  const [recallOpen, setRecallOpen] = useState(false);
+  const inbox = useSyncExternalStore(
+    subscribeInbox,
+    getInboxSnapshot,
+    getInboxSnapshot,
+  );
+  const [panelOpen, setPanelOpen] = useState(false);
+  const [topics, setTopics] = useState<Topic[]>([]);
+  const [loadingTopics, setLoadingTopics] = useState(false);
   const hasToast = Boolean(toastState.activeId);
+  const newCount = inbox.items.length;
+  const showPin = inbox.keepPinVisible || newCount > 0;
 
   useEffect(() => {
-    if (toastState.missed.length === 0) setRecallOpen(false);
-  }, [toastState.missed.length]);
+    if (!showPin && panelOpen) setPanelOpen(false);
+  }, [showPin, panelOpen]);
+
+  useEffect(() => {
+    if (hasToast && panelOpen) setPanelOpen(false);
+  }, [hasToast, panelOpen]);
+
+  useEffect(() => {
+    if (!panelOpen) return;
+    void refreshInbox();
+    let cancelled = false;
+    setLoadingTopics(true);
+    sendMessage({ kind: "get-overview" })
+      .then((overview) => {
+        if (!cancelled) setTopics(overview?.topics ?? []);
+      })
+      .catch(() => {
+        if (!cancelled) setTopics([]);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingTopics(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [panelOpen]);
+
+  useEffect(() => {
+    if (!panelOpen) return;
+    const host = document.getElementById("echomark-root");
+    const onPointer = (event: MouseEvent) => {
+      const target = event.target as Node | null;
+      if (!target || !host?.contains(target)) setPanelOpen(false);
+    };
+    document.addEventListener("mousedown", onPointer, true);
+    return () => document.removeEventListener("mousedown", onPointer, true);
+  }, [panelOpen]);
 
   useEffect(() => {
     if (!hasToast) return;
     const host = document.getElementById("echomark-root");
     const onPointer = (event: MouseEvent) => {
       const target = event.target as Node | null;
-      if (!target || !host?.contains(target)) {
-        toaster.dismiss();
-      }
+      if (!target || !host?.contains(target)) toaster.dismiss();
     };
     const onScroll = () => toaster.dismiss();
     document.addEventListener("mousedown", onPointer, true);
-    window.addEventListener("scroll", onScroll, { capture: true, passive: true });
+    window.addEventListener("scroll", onScroll, {
+      capture: true,
+      passive: true,
+    });
     return () => {
       document.removeEventListener("mousedown", onPointer, true);
       window.removeEventListener("scroll", onScroll, true);
     };
   }, [hasToast]);
+
+  const rows = buildRows(topics, inbox.items);
 
   return (
     <>
@@ -76,7 +145,7 @@ export function Overlay() {
           toaster={toaster}
           side="bottom"
           align="end"
-          maxVisible={2}
+          maxVisible={1}
           shortcut={null}
           aria-label="EchoMark reminders"
         >
@@ -108,16 +177,71 @@ export function Overlay() {
           </div>
         ) : null}
 
-        {toastState.missed.length > 0 && !hasToast ? (
-          <Recall
-            items={toastState.missed}
-            open={recallOpen}
-            onToggle={() => setRecallOpen((value) => !value)}
-            onOpenItem={(item) => {
-              recallMissed(item);
-              setRecallOpen(false);
-            }}
-          />
+        {showPin ? (
+          <div className="echo-recall">
+            {panelOpen ? (
+              <div
+                className="echo-recall-panel"
+                role="group"
+                aria-label="Saved topics"
+              >
+                <div className="echo-recall-head">
+                  <span>Saved topics</span>
+                  <Button
+                    className="echo-recall-hide"
+                    aria-label="Close saved topics"
+                    onClick={() => setPanelOpen(false)}
+                  >
+                    <CloseIcon />
+                  </Button>
+                </div>
+
+                {loadingTopics && rows.length === 0 ? (
+                  <div className="echo-inbox-empty">Loading your saves…</div>
+                ) : rows.length === 0 ? (
+                  <div className="echo-inbox-empty">
+                    No saved topics yet.
+                  </div>
+                ) : (
+                  rows.map((row) => (
+                    <Button
+                      className="echo-inbox-row"
+                      key={row.key}
+                      aria-label={`${row.label}, ${row.count} saved ${
+                        row.count === 1 ? "post" : "posts"
+                      }${row.isNew ? ", new" : ""}`}
+                      onClick={() => {
+                        if (row.item) openInboxItem(row.item);
+                        else openTopic(row.keyword, row.kind);
+                        setPanelOpen(false);
+                      }}
+                    >
+                      {row.isNew ? (
+                        <span className="echo-new-dot" aria-hidden="true" />
+                      ) : null}
+                      <span className="echo-inbox-name">{row.label}</span>
+                      <span className="echo-inbox-count">{row.count}</span>
+                      <ChevronRightIcon className="echo-inbox-chevron" />
+                    </Button>
+                  ))
+                )}
+              </div>
+            ) : null}
+
+            <Button
+              className="echo-recall-handle"
+              data-empty={newCount === 0}
+              data-toast={hasToast}
+              aria-label={`Saved topics${newCount > 0 ? `, ${newCount} new` : ""}`}
+              aria-expanded={panelOpen}
+              onClick={() => setPanelOpen((value) => !value)}
+            >
+              <PinIcon />
+              {newCount > 0 ? (
+                <span className="echo-recall-count">{newCount}</span>
+              ) : null}
+            </Button>
+          </div>
         ) : null}
       </div>
 
@@ -160,60 +284,44 @@ export function Overlay() {
   );
 }
 
-function Recall({
-  items,
-  open,
-  onToggle,
-  onOpenItem,
-}: {
-  items: MissedToast[];
-  open: boolean;
-  onToggle: () => void;
-  onOpenItem: (item: MissedToast) => void;
-}) {
-  return (
-    <div className="echo-recall">
-      {open ? (
-        <div
-          className="echo-recall-panel"
-          role="group"
-          aria-label="Missed reminders"
-        >
-          <div className="echo-recall-head">
-            <span>Missed reminders</span>
-            <Button
-              className="echo-recall-hide"
-              aria-label="Hide missed reminders"
-              onClick={onToggle}
-            >
-              <CloseIcon />
-            </Button>
-          </div>
-          {items.map((item) => (
-            <Button
-              className="echo-recall-item"
-              key={item.id}
-              onClick={() => onOpenItem(item)}
-            >
-              <strong>{wording(item.match)}</strong>
-              <span>
-                {whyLine(item.match)} · View saved posts
-              </span>
-            </Button>
-          ))}
-        </div>
-      ) : null}
-      <Button
-        className="echo-recall-handle"
-        aria-label={`${items.length} missed ${
-          items.length === 1 ? "reminder" : "reminders"
-        }`}
-        aria-expanded={open}
-        onClick={onToggle}
-      >
-        <PinIcon />
-        <span className="echo-recall-count">{items.length}</span>
-      </Button>
-    </div>
+function buildRows(topics: Topic[], items: InboxItem[]): Row[] {
+  const byKey = new Map<string, Row>();
+  const newKeys = new Set(items.map((item) => item.key));
+
+  for (const topic of topics) {
+    const key = topicKey(topic);
+    byKey.set(key, {
+      key,
+      keyword: topic.keyword,
+      kind: topic.kind,
+      label: topic.kind === "author" ? `@${topic.keyword}` : topic.keyword,
+      count: topic.count,
+      isNew: newKeys.has(key),
+    });
+  }
+
+  for (const item of items) {
+    const existing = byKey.get(item.key);
+    if (existing) {
+      existing.isNew = true;
+      existing.item = item;
+      continue;
+    }
+    byKey.set(item.key, {
+      key: item.key,
+      keyword: item.keyword,
+      kind: item.kind,
+      label: item.kind === "author" ? `@${item.keyword}` : item.keyword,
+      count: item.count,
+      isNew: true,
+      item,
+    });
+  }
+
+  return [...byKey.values()].sort(
+    (a, b) =>
+      Number(b.isNew) - Number(a.isNew) ||
+      b.count - a.count ||
+      a.label.localeCompare(b.label),
   );
 }
