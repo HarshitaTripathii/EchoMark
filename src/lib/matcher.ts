@@ -32,6 +32,7 @@ function anchorOf(member: SaveRecord): MatchAnchor {
     text: member.text,
     authorHandle: member.authorHandle,
     authorName: member.authorName,
+    url: member.url,
   };
 }
 

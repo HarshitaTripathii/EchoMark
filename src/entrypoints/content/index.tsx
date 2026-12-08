@@ -7,7 +7,6 @@ import {
 } from "@/content/bookmarks-sync";
 import { setupReadingWatcher } from "@/content/reading-watcher";
 import { Overlay } from "@/content/Overlay";
-import { refreshInbox } from "@/content/inbox-store";
 import { resetAfterClear as resetToastAfterClear } from "@/content/toast-store";
 import { resetAfterClear as resetSyncAfterClear } from "@/content/sync-store";
 import { browser } from "wxt/browser";
@@ -48,7 +47,6 @@ export default defineContentScript({
         cancelBookmarksSync();
         resetSyncAfterClear();
         resetToastAfterClear();
-        void refreshInbox();
       }
     };
     applyRightOffset();

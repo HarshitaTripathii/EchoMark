@@ -1,4 +1,3 @@
-import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { openPopup, record, seedLibrary } from "./helpers";
 
@@ -16,33 +15,14 @@ const saves = [
   record("4", "ui color hierarchy", [0, 1, 0, 0]),
 ];
 
-async function analyze(page: Page, text: string) {
-  return page.evaluate(async (text: string) => {
-    const api = (globalThis as any).chrome;
-    return api.runtime.sendMessage({
-      kind: "analyze-tweet",
-      text,
-      handle: "dev",
-      id: String(Date.now()),
-    });
-  }, text);
-}
-
-test("the saved-topic pin persists and clears only when a topic is opened", async ({
+test("Visit Post browses topics and saved posts in the panel", async ({
   context,
   extensionId,
 }) => {
   const setup = await openPopup(context, extensionId);
   await seedLibrary(setup, {
     records: saves,
-    settings: {
-      readingPauseSeconds: 1,
-      keepPinVisible: true,
-      minSavesForMatch: 2,
-      meaningMatchPercent: 50,
-      quietAfterIgnoreHours: 24,
-      quietAfterClickDays: 7,
-    },
+    settings: { keepPinVisible: true, minSavesForMatch: 2 },
   });
   await setup.close();
 
@@ -52,60 +32,35 @@ test("the saved-topic pin persists and clears only when a topic is opened", asyn
 
   const xPage = await context.newPage();
   await xPage.goto("https://x.com/home");
+  const pageCount = context.pages().length;
+  const pin = xPage.getByRole("button", { name: "Saved posts" });
+  await expect(pin).toBeVisible();
+
+  await pin.click();
+  await expect(xPage.getByText("Visit Post")).toBeVisible();
+
+  await xPage
+    .getByRole("button", { name: /Visit kubernetes/ })
+    .click();
   await expect(
-    xPage.getByRole("button", { name: "Saved topics" }),
+    xPage.getByRole("button", { name: "Back to topics" }),
   ).toBeVisible();
 
-  const helper = await openPopup(context, extensionId);
-  await analyze(helper, "kubernetes scaling runtime");
+  await xPage
+    .getByRole("button", { name: /Open post by @/ })
+    .first()
+    .click();
+  await xPage.waitForURL(/\/status\/\d+/);
+  expect(context.pages()).toHaveLength(pageCount);
+
+  await xPage.goBack();
   await expect(
-    xPage.getByRole("button", { name: "Saved topics, 1 new" }),
-  ).toBeVisible({ timeout: 10_000 });
-
-  await analyze(helper, "ui typography systems");
-  await expect(
-    xPage.getByRole("button", { name: "Saved topics, 2 new" }),
-  ).toBeVisible({ timeout: 10_000 });
-
-  await xPage.reload();
-  await expect(
-    xPage.getByRole("button", { name: "Saved topics, 2 new" }),
-  ).toBeVisible({ timeout: 10_000 });
-
-  await xPage.getByRole("button", { name: "Saved topics, 2 new" }).click();
-  await expect(xPage.getByText("Saved topics")).toBeVisible();
-
-  const [savesPage] = await Promise.all([
-    context.waitForEvent("page"),
-    xPage
-      .getByRole("button", { name: /kubernetes.*saved posts/ })
-      .click(),
-  ]);
-  await savesPage.waitForURL(/saves\.html/);
-  await savesPage.close();
-
-  await expect(
-    xPage.getByRole("button", { name: "Saved topics, 1 new" }),
-  ).toBeVisible({ timeout: 10_000 });
-
-  // Opening a topic starts its 7-day rest; the same topic is not re-added.
-  await analyze(helper, "kubernetes scaling runtime");
-  await xPage.waitForTimeout(500);
-  await expect(
-    xPage.getByRole("button", { name: "Saved topics, 1 new" }),
+    xPage.getByRole("button", { name: "Saved posts" }),
   ).toBeVisible();
-
-  await xPage.getByRole("button", { name: "Saved topics, 1 new" }).click();
-  const [uiPage] = await Promise.all([
-    context.waitForEvent("page"),
-    xPage.getByRole("button", { name: /typography.*saved posts/ }).click(),
-  ]);
-  await uiPage.waitForURL(/saves\.html/);
-  await uiPage.close();
-
+  await xPage.getByRole("button", { name: "Saved posts" }).click();
   await expect(
-    xPage.getByRole("button", { name: "Saved topics" }),
-  ).toBeVisible({ timeout: 10_000 });
+    xPage.getByRole("button", { name: /Visit typography/ }),
+  ).toBeVisible();
 });
 
 test("the pin can be hidden from settings", async ({
@@ -125,7 +80,8 @@ test("the pin can be hidden from settings", async ({
 
   const xPage = await context.newPage();
   await xPage.goto("https://x.com/home");
-  const pin = xPage.getByRole("button", { name: "Saved topics" });
+  const pageCount = context.pages().length;
+  const pin = xPage.getByRole("button", { name: "Saved posts" });
   await expect(pin).toBeVisible();
 
   const helper = await openPopup(context, extensionId);

@@ -15,46 +15,37 @@ import {
   Toast,
   ToastAction,
   ToastClose,
-  ToastDescription,
   ToastRegion,
   ToastTitle,
 } from "@ui-sdk/react/toast";
 import {
+  ArrowUpRightIcon,
+  ChevronLeftIcon,
   ChevronRightIcon,
   CloseIcon,
   EchoMark,
   PinIcon,
 } from "@/components/icons";
 import { sendMessage } from "@/lib/messages";
-import { topicKey } from "@/lib/format";
-import type { InboxItem, Topic } from "@/lib/types";
+import { getSettings } from "@/lib/storage";
+import type { MissedItem, SaveRecord, Topic } from "@/lib/types";
 import {
   getToastSnapshot,
   subscribeToasts,
   toaster,
 } from "./toast-store";
 import {
-  getInboxSnapshot,
-  openInboxItem,
-  openTopic,
-  refreshInbox,
-  subscribeInbox,
-} from "./inbox-store";
+  clearMissed,
+  getMissedSnapshot,
+  openMissed,
+  refreshMissed,
+  subscribeMissed,
+} from "./missed-store";
 import {
   dismissCelebration,
   getSyncSnapshot,
   subscribeSync,
 } from "./sync-store";
-
-type Row = {
-  key: string;
-  keyword: string;
-  kind: "meaning" | "author";
-  label: string;
-  count: number;
-  isNew: boolean;
-  item?: InboxItem;
-};
 
 export function Overlay() {
   const toastState = useSyncExternalStore(
@@ -67,35 +58,58 @@ export function Overlay() {
     getSyncSnapshot,
     getSyncSnapshot,
   );
-  const inbox = useSyncExternalStore(
-    subscribeInbox,
-    getInboxSnapshot,
-    getInboxSnapshot,
+  const missed = useSyncExternalStore(
+    subscribeMissed,
+    getMissedSnapshot,
+    getMissedSnapshot,
   );
   const [panelOpen, setPanelOpen] = useState(false);
+  const [keepPin, setKeepPin] = useState(true);
   const [topics, setTopics] = useState<Topic[]>([]);
-  const [loadingTopics, setLoadingTopics] = useState(false);
+  const [selected, setSelected] = useState<Topic | null>(null);
+  const [posts, setPosts] = useState<SaveRecord[]>([]);
+  const [loadingPosts, setLoadingPosts] = useState(false);
   const hasToast = Boolean(toastState.activeId);
-  const newCount = inbox.items.length;
-  const showPin = inbox.keepPinVisible || newCount > 0;
+  const missedCount = missed.items.length;
+  const showPin = keepPin || missedCount > 0;
 
   useEffect(() => {
-    if (!showPin && panelOpen) setPanelOpen(false);
-  }, [showPin, panelOpen]);
-
-  useEffect(() => {
+    let cancelled = false;
+    getSettings()
+      .then((settings) => {
+        if (!cancelled) setKeepPin(settings.keepPinVisible);
+      })
+      .catch(() => {});
     const onChanged = (
       changes: Record<string, unknown>,
       area: string,
     ) => {
-      if (area === "local" && changes.echomarkClearAt) {
+      if (area !== "local") return;
+      if (changes.echomarkSettings) {
+        getSettings()
+          .then((settings) => {
+            if (!cancelled) setKeepPin(settings.keepPinVisible);
+          })
+          .catch(() => {});
+      }
+      if (changes.echomarkClearAt) {
         setPanelOpen(false);
+        setSelected(null);
+        setPosts([]);
         setTopics([]);
+        void clearMissed();
       }
     };
     browser.storage.onChanged.addListener(onChanged);
-    return () => browser.storage.onChanged.removeListener(onChanged);
+    return () => {
+      cancelled = true;
+      browser.storage.onChanged.removeListener(onChanged);
+    };
   }, []);
+
+  useEffect(() => {
+    if (!showPin && panelOpen) setPanelOpen(false);
+  }, [showPin, panelOpen]);
 
   useEffect(() => {
     if (hasToast && panelOpen) setPanelOpen(false);
@@ -103,18 +117,14 @@ export function Overlay() {
 
   useEffect(() => {
     if (!panelOpen) return;
-    void refreshInbox();
+    void refreshMissed();
     let cancelled = false;
-    setLoadingTopics(true);
     sendMessage({ kind: "get-overview" })
       .then((overview) => {
         if (!cancelled) setTopics(overview?.topics ?? []);
       })
       .catch(() => {
         if (!cancelled) setTopics([]);
-      })
-      .finally(() => {
-        if (!cancelled) setLoadingTopics(false);
       });
     return () => {
       cancelled = true;
@@ -151,7 +161,29 @@ export function Overlay() {
     };
   }, [hasToast]);
 
-  const rows = buildRows(topics, inbox.items);
+  const openTopic = (topic: Topic) => {
+    setSelected(topic);
+    setPosts([]);
+    setLoadingPosts(true);
+    sendMessage({
+      kind: "get-topic-tweets",
+      topic: topic.keyword,
+      kindOf: topic.kind,
+    })
+      .then((reply) => setPosts(reply?.tweets ?? []))
+      .catch(() => setPosts([]))
+      .finally(() => setLoadingPosts(false));
+  };
+
+  const openPost = async (post: SaveRecord) => {
+    if (!selected) return;
+    await sendMessage({
+      kind: "mark-topic-opened",
+      topic: selected.keyword,
+      kindOf: selected.kind,
+    }).catch(() => {});
+    await sendMessage({ kind: "open-url", url: post.url }).catch(() => {});
+  };
 
   return (
     <>
@@ -170,17 +202,12 @@ export function Overlay() {
                 <span className="echo-toast-mark">
                   <EchoMark />
                 </span>
-                <div className="echo-toast-copy">
-                  <ToastTitle />
-                  <ToastDescription />
-                </div>
+                <ToastTitle />
                 <ToastClose aria-label="Dismiss this reminder">
                   <CloseIcon />
                 </ToastClose>
               </div>
-              <div className="echo-toast-actions">
-                <ToastAction />
-              </div>
+              <ToastAction />
             </Toast>
           )}
         </ToastRegion>
@@ -198,62 +225,108 @@ export function Overlay() {
               <div
                 className="echo-recall-panel"
                 role="group"
-                aria-label="Saved topics"
+                aria-label="Saved posts"
               >
                 <div className="echo-recall-head">
-                  <span>Saved topics</span>
+                  <span>Saved posts</span>
                   <Button
                     className="echo-recall-hide"
-                    aria-label="Close saved topics"
+                    aria-label="Close saved posts"
                     onClick={() => setPanelOpen(false)}
                   >
                     <CloseIcon />
                   </Button>
                 </div>
 
-                {loadingTopics && rows.length === 0 ? (
-                  <div className="echo-inbox-empty">Loading your saves…</div>
-                ) : rows.length === 0 ? (
-                  <div className="echo-inbox-empty">
-                    No saved topics yet.
-                  </div>
-                ) : (
-                  rows.map((row) => (
-                    <Button
-                      className="echo-inbox-row"
-                      key={row.key}
-                      aria-label={`${row.label}, ${row.count} saved ${
-                        row.count === 1 ? "post" : "posts"
-                      }${row.isNew ? ", new" : ""}`}
-                      onClick={() => {
-                        if (row.item) openInboxItem(row.item);
-                        else openTopic(row.keyword, row.kind);
-                        setPanelOpen(false);
-                      }}
-                    >
-                      {row.isNew ? (
-                        <span className="echo-new-dot" aria-hidden="true" />
-                      ) : null}
-                      <span className="echo-inbox-name">{row.label}</span>
-                      <span className="echo-inbox-count">{row.count}</span>
-                      <ChevronRightIcon className="echo-inbox-chevron" />
-                    </Button>
-                  ))
-                )}
+                {missedCount > 0 ? (
+                  <section className="echo-inbox-section">
+                    <div className="echo-section-label">Missed</div>
+                    {missed.items.map((item) => (
+                      <MissedRow
+                        key={item.id}
+                        item={item}
+                        onOpen={() => {
+                          void openMissed(item);
+                          setPanelOpen(false);
+                        }}
+                      />
+                    ))}
+                  </section>
+                ) : null}
+
+                <section className="echo-inbox-section">
+                  <div className="echo-section-label">Visit Post</div>
+
+                  {selected ? (
+                    <>
+                      <div className="echo-topic-head">
+                        <Button
+                          className="echo-back"
+                          aria-label="Back to topics"
+                          onClick={() => {
+                            setSelected(null);
+                            setPosts([]);
+                          }}
+                        >
+                          <ChevronLeftIcon />
+                        </Button>
+                        <span>{labelOf(selected)}</span>
+                      </div>
+                      {loadingPosts ? (
+                        <div className="echo-inbox-empty">Loading…</div>
+                      ) : posts.length === 0 ? (
+                        <div className="echo-inbox-empty">
+                          No saved posts here yet.
+                        </div>
+                      ) : (
+                        posts.map((post) => (
+                          <Button
+                            className="echo-post-row"
+                            key={post.id}
+                            aria-label={`Open post by @${post.authorHandle}`}
+                            onClick={() => void openPost(post)}
+                          >
+                            <span className="echo-post-text">
+                              {oneLine(post.text)}
+                            </span>
+                            <ArrowUpRightIcon className="echo-post-arrow" />
+                          </Button>
+                        ))
+                      )}
+                    </>
+                  ) : topics.length === 0 ? (
+                    <div className="echo-inbox-empty">
+                      No saved posts yet.
+                    </div>
+                  ) : (
+                    topics.map((topic) => (
+                      <Button
+                        className="echo-topic-row"
+                        key={`${topic.kind}:${topic.keyword}`}
+                        aria-label={`Visit ${labelOf(topic)}`}
+                        onClick={() => openTopic(topic)}
+                      >
+                        <span className="echo-topic-name">
+                          {labelOf(topic)}
+                        </span>
+                        <ChevronRightIcon className="echo-topic-arrow" />
+                      </Button>
+                    ))
+                  )}
+                </section>
               </div>
             ) : null}
 
             <Button
               className="echo-recall-handle"
-              data-empty={newCount === 0}
-              data-toast={hasToast}
-              aria-label={`Saved topics${newCount > 0 ? `, ${newCount} new` : ""}`}
+              data-empty={missedCount === 0}
+              aria-label={`Saved posts${missedCount > 0 ? `, ${missedCount} missed` : ""}`}
               aria-expanded={panelOpen}
               onClick={() => setPanelOpen((value) => !value)}
             >
               <PinIcon />
-              {newCount > 0 ? (
-                <span className="echo-recall-count">{newCount}</span>
+              {missedCount > 0 ? (
+                <span className="echo-recall-count">{missedCount}</span>
               ) : null}
             </Button>
           </div>
@@ -299,44 +372,30 @@ export function Overlay() {
   );
 }
 
-function buildRows(topics: Topic[], items: InboxItem[]): Row[] {
-  const byKey = new Map<string, Row>();
-  const newKeys = new Set(items.map((item) => item.key));
-
-  for (const topic of topics) {
-    const key = topicKey(topic);
-    byKey.set(key, {
-      key,
-      keyword: topic.keyword,
-      kind: topic.kind,
-      label: topic.kind === "author" ? `@${topic.keyword}` : topic.keyword,
-      count: topic.count,
-      isNew: newKeys.has(key),
-    });
-  }
-
-  for (const item of items) {
-    const existing = byKey.get(item.key);
-    if (existing) {
-      existing.isNew = true;
-      existing.item = item;
-      continue;
-    }
-    byKey.set(item.key, {
-      key: item.key,
-      keyword: item.keyword,
-      kind: item.kind,
-      label: item.kind === "author" ? `@${item.keyword}` : item.keyword,
-      count: item.count,
-      isNew: true,
-      item,
-    });
-  }
-
-  return [...byKey.values()].sort(
-    (a, b) =>
-      Number(b.isNew) - Number(a.isNew) ||
-      b.count - a.count ||
-      a.label.localeCompare(b.label),
+function MissedRow({
+  item,
+  onOpen,
+}: {
+  item: MissedItem;
+  onOpen: () => void;
+}) {
+  return (
+    <Button
+      className="echo-missed-row"
+      aria-label={`Open saved post: ${item.title}`}
+      onClick={onOpen}
+    >
+      <span className="echo-missed-title">{item.title}</span>
+      <ArrowUpRightIcon className="echo-missed-arrow" />
+    </Button>
   );
+}
+
+function labelOf(topic: Pick<Topic, "keyword" | "kind">): string {
+  return topic.kind === "author" ? `@${topic.keyword}` : topic.keyword;
+}
+
+function oneLine(text: string): string {
+  const compact = text.replace(/\s+/g, " ").trim();
+  return compact.length > 76 ? `${compact.slice(0, 73).trimEnd()}…` : compact;
 }

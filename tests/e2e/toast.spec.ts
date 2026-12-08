@@ -31,7 +31,6 @@ const saves = [
   record("2", "kubernetes scaling notes", [1, 0, 0, 0]),
 ];
 
-
 async function openX(
   context: Parameters<typeof openPopup>[0],
   extensionId: string,
@@ -49,70 +48,103 @@ async function openX(
   return xPage;
 }
 
-test("shows a reminder and opens the matching saves", async ({
+test("shows a one-line reminder and opens the saved tweet", async ({
   context,
   extensionId,
 }) => {
   const xPage = await openX(context, extensionId);
+  const pageCount = context.pages().length;
+  const pinTopBefore = await xPage.evaluate(() => {
+    const shadow = document.getElementById("echomark-root")?.shadowRoot;
+    const pin = shadow?.querySelector(".echo-recall-handle");
+    return pin?.getBoundingClientRect().top ?? 0;
+  });
 
   await expect(
     xPage.locator('[data-slot="toast-title"]', {
-      hasText: "You saved 2 posts about kubernetes",
+      hasText: "Saved post: kubernetes",
     }),
   ).toBeVisible({ timeout: 20_000 });
+  await xPage.waitForTimeout(350);
 
-  const [savesPage] = await Promise.all([
-    context.waitForEvent("page"),
-    xPage.getByRole("button", { name: "View 2 posts" }).click(),
-  ]);
-  await savesPage.waitForURL(/saves\.html/);
+  const layout = await xPage.evaluate(() => {
+    const shadow = document.getElementById("echomark-root")?.shadowRoot;
+    const toast = shadow?.querySelector(".echo-toast");
+    const pin = shadow?.querySelector(".echo-recall-handle");
+    return {
+      toast: toast?.getBoundingClientRect().toJSON(),
+      pin: pin?.getBoundingClientRect().toJSON(),
+    };
+  });
+  expect(layout.pin!.top).toBeCloseTo(pinTopBefore, 0);
+  expect(layout.toast!.bottom).toBeLessThanOrEqual(layout.pin!.top);
 
+  await xPage.getByRole("button", { name: "View post" }).click();
+  await xPage.waitForURL(/\/status\/\d+/);
+  expect(context.pages()).toHaveLength(pageCount);
+
+  await xPage.goBack();
   await expect(
-    savesPage.getByRole("heading", {
-      name: /Saved posts about kubernetes/i,
-    }),
+    xPage.getByRole("button", { name: /Saved posts/ }),
   ).toBeVisible();
-  await expect(savesPage.getByRole("link")).toHaveCount(2);
 });
 
-test("an ignored reminder stays in the saved-topic pin", async ({
+test("an ignored reminder waits in the pin for five minutes", async ({
   context,
   extensionId,
 }) => {
   const xPage = await openX(context, extensionId);
+  const pageCount = context.pages().length;
+  const pinTopBefore = await xPage.evaluate(() => {
+    const shadow = document.getElementById("echomark-root")?.shadowRoot;
+    const pin = shadow?.querySelector(".echo-recall-handle");
+    return pin?.getBoundingClientRect().top ?? 0;
+  });
 
   await expect(
     xPage.locator('[data-slot="toast-title"]', {
-      hasText: "You saved 2 posts about kubernetes",
+      hasText: "Saved post: kubernetes",
     }),
   ).toBeVisible({ timeout: 20_000 });
+  await xPage.waitForTimeout(350);
+
+  const layout = await xPage.evaluate(() => {
+    const shadow = document.getElementById("echomark-root")?.shadowRoot;
+    const toast = shadow?.querySelector(".echo-toast");
+    const pin = shadow?.querySelector(".echo-recall-handle");
+    return {
+      toast: toast?.getBoundingClientRect().toJSON(),
+      pin: pin?.getBoundingClientRect().toJSON(),
+    };
+  });
+  expect(layout.pin!.top).toBeCloseTo(pinTopBefore, 0);
+  expect(layout.toast!.bottom).toBeLessThanOrEqual(layout.pin!.top);
 
   await expect(xPage.locator('[data-slot="toast-title"]')).toHaveCount(0, {
     timeout: 15_000,
   });
 
   const pin = xPage.getByRole("button", {
-    name: "Saved topics, 1 new",
+    name: "Saved posts, 1 missed",
   });
   await expect(pin).toBeVisible();
   await pin.click();
-  await expect(xPage.getByText("Saved topics")).toBeVisible();
+  await expect(xPage.getByText("Missed")).toBeVisible();
+  await expect(xPage.getByText("Visit Post")).toBeVisible();
 
-  const [savesPage] = await Promise.all([
-    context.waitForEvent("page"),
-    xPage
-      .getByRole("button", { name: /kubernetes.*saved posts/ })
-      .click(),
-  ]);
-  await savesPage.waitForURL(/saves\.html/);
+  await xPage
+    .getByRole("button", { name: /Open saved post: Saved post:/ })
+    .click();
+  await xPage.waitForURL(/\/status\/\d+/);
+  expect(context.pages()).toHaveLength(pageCount);
+
+  await xPage.goBack();
   await expect(
-    savesPage.getByRole("heading", {
-      name: /Saved posts about kubernetes/i,
-    }),
+    xPage.getByRole("button", { name: /Saved posts/ }),
   ).toBeVisible();
 });
 
-test("dismissing the toast still keeps the topic in the pin", async ({
+test("dismissing with the cross does not add a missed reminder", async ({
   context,
   extensionId,
 }) => {
@@ -120,7 +152,7 @@ test("dismissing the toast still keeps the topic in the pin", async ({
 
   await expect(
     xPage.locator('[data-slot="toast-title"]', {
-      hasText: "You saved 2 posts about kubernetes",
+      hasText: "Saved post: kubernetes",
     }),
   ).toBeVisible({ timeout: 20_000 });
 
@@ -132,6 +164,6 @@ test("dismissing the toast still keeps the topic in the pin", async ({
     xPage.locator('[data-slot="toast-title"]'),
   ).toHaveCount(0);
   await expect(
-    xPage.getByRole("button", { name: "Saved topics, 1 new" }),
+    xPage.getByRole("button", { name: "Saved posts" }),
   ).toBeVisible();
 });

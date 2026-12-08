@@ -63,11 +63,11 @@ test("Clear Everything closes the celebration and cancels the sync", async ({
   const stored = await readStorage(popup, [
     "echomarkClearAt",
     "echomarkLastFullSync",
-    "echomarkInbox",
+    "echomarkMissed",
   ]);
   expect(typeof stored.echomarkClearAt).toBe("number");
   expect(typeof stored.echomarkLastFullSync).toBe("number");
-  expect(stored.echomarkInbox ?? []).toEqual([]);
+  expect(stored.echomarkMissed ?? []).toEqual([]);
   await expect.poll(async () => (await readSaves(popup)).length).toBe(0);
 
   await xPage.waitForTimeout(2500);
@@ -155,7 +155,7 @@ test("Clear Everything dismisses a visible reminder", async ({
   await xPage.goto("https://x.com/home");
   await expect(
     xPage.locator('[data-slot="toast-title"]', {
-      hasText: "You saved 2 posts about kubernetes",
+      hasText: "Saved post: kubernetes",
     }),
   ).toBeVisible({ timeout: 20_000 });
 
@@ -166,7 +166,7 @@ test("Clear Everything dismisses a visible reminder", async ({
     xPage.locator('[data-slot="toast-title"]'),
   ).toHaveCount(0, { timeout: 5_000 });
   await expect(
-    xPage.getByRole("button", { name: "Saved topics" }),
+    xPage.getByRole("button", { name: "Saved posts" }),
   ).toBeVisible();
   expect(await readSaves(popup)).toHaveLength(0);
 });

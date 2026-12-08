@@ -369,8 +369,17 @@ a {
   background: var(--echo-surface);
 }
 
-.topic-list li + li .topic-row {
+.topic-list li + li .topic-row,
+.topic-list li + li .topic-row-static {
   border-top: 1px solid var(--echo-line);
+}
+
+.topic-row-static {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 11px;
+  font-size: 13px;
 }
 
 .topic-row {

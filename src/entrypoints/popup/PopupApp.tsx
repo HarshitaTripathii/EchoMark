@@ -31,7 +31,6 @@ import {
 import { Switch, SwitchThumb } from "@ui-sdk/react/switch";
 import {
   ChevronDownIcon,
-  ChevronRightIcon,
   EchoMark,
   TrashIcon,
 } from "@/components/icons";
@@ -46,7 +45,6 @@ export type PopupAppProps = {
   onSync: () => void | Promise<void>;
   onSaveSettings: (patch: Partial<Settings>) => void | Promise<void>;
   onClear: () => void | Promise<void>;
-  onOpenTopic: (topic: { keyword: string; kind: string }) => void;
 };
 
 const FREQUENCIES = [
@@ -68,7 +66,6 @@ export function PopupApp({
   onSync,
   onSaveSettings,
   onClear,
-  onOpenTopic,
 }: PopupAppProps) {
   const [showAllTopics, setShowAllTopics] = useState(false);
 
@@ -173,20 +170,10 @@ export function PopupApp({
                       topic.kind === "author" ? `@${topic.keyword}` : topic.keyword;
                     return (
                       <li key={`${topic.kind}:${topic.keyword}`}>
-                        <Button
-                          className="topic-row"
-                          aria-label={`Open ${label}, ${topic.count} saved ${topic.count === 1 ? "post" : "posts"}`}
-                          onClick={() =>
-                            onOpenTopic({
-                              keyword: topic.keyword,
-                              kind: topic.kind,
-                            })
-                          }
-                        >
+                        <div className="topic-row-static">
                           <span className="topic-name">{label}</span>
                           <span className="topic-count">{topic.count}</span>
-                          <ChevronRightIcon className="topic-chevron" />
-                        </Button>
+                        </div>
                       </li>
                     );
                   })}

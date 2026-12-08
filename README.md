@@ -12,11 +12,12 @@ Built with **WXT + React + [ui-sdk](https://ui-sdk.dev)**.
 2. It groups saves into topics, first by meaning (a local MiniLM embedding
    model), then by an editable family dictionary, then by exact words.
 3. While you scroll, it waits for a real reading pause. If the post in front of
-   you matches a topic you have saved, it shows one small reminder.
-4. Every matched topic also lands in a persistent saved-topic pin. Opened topics
-   leave the pin; unopened topics stay until you open them or they archive.
-5. The pin opens a topic-wise list of everything you saved, searchable, with
-   links back to X.
+   you matches a topic you saved, it shows one small reminder: **“Saved post:
+   AWS & Cloud”**, a **View post** link, and a close.
+4. If you do not tap the reminder, it waits in the pin for **5 minutes**. The
+   pin also has **Visit Post** — your classified topics. Clicking a topic shows
+   its saved posts inside the same small panel; each post opens directly on X
+   in the same tab, so back returns you to the feed.
 
 Everything stays in your browser. There is no server, no account, and no
 analytics.
@@ -71,14 +72,17 @@ It runs, in order:
 3. `wxt build` — the real extension bundle.
 4. `playwright test` — launches Chromium with the built extension and verifies:
    - first-run popup and dashboard;
-   - topic navigation and saves-page search;
+   - Visit Post topic and post browsing in the pin;
    - settings persistence and the clear-library confirmation;
    - the first-scan primary action;
    - bookmark capture through the MAIN-world page hook;
-   - the in-page toast, its action, the persistent saved-topic pin, and
+   - the one-line toast, the View post link, the 5-minute missed inbox, and
      explicit dismissal;
    - the first-sync celebration dialog, including focus, Escape, and starting
      the scroll;
+   - Clear Everything cancelling the sync, hiding the celebration/toast, and
+     not restarting auto-scroll;
+   - the sync pill and pin never overlapping;
    - the local MiniLM path when `bun run vendor` has been run: saves get
      embeddings, a topic appears, and a related post matches by meaning. The
      test skips when the model files are absent.
@@ -107,7 +111,6 @@ src/
     page-hook.content.ts   MAIN-world fetch/XHR listener for X bookmark pages
     offscreen/             typed offscreen AI room (MiniLM)
     popup/                 primary UI: scan, library, topics, settings
-    saves/                 focused saved-posts page
   background/
     index.ts               message handlers, waterfall, toast gates
     offscreen.ts           AI room bridge + embedding backfill
@@ -115,7 +118,7 @@ src/
     bookmarks-sync.ts      politely scrolls bookmarks and reports progress
     reading-watcher.ts     detects a reading pause on the centered post
     toast-store.ts         calm one-at-a-time toast voice
-    inbox-store.ts         persistent saved-topic pin state
+    missed-store.ts        five-minute missed reminders for the pin
     overlay.css            isolated shadow-root styles
   lib/
     matcher.ts             pure three-road waterfall (tests)
@@ -139,11 +142,14 @@ tests/
 - One reminder per topic per cooldown: 24 hours if ignored, 7 days if opened.
 - No hard daily cap. If many topics genuinely appear, each can speak once; the
   pin remembers everything that did not get a toast.
-- The toast shows the saved post it echoes: *“From your saves: …”*
-- The pin stays on screen while **Settings → Keep pin on screen** is on. It
-  shows a badge for new topics; clicking a topic opens its saves and clears it.
-- Unopened topics archive from the pin after 14 days; the saved posts remain in
-  the library.
+- The toast is one line: **“Saved post: AWS & Cloud”** with a small **View
+  post** link and a close. The link opens the saved tweet directly on X.
+- The pin stays on screen while **Settings → Keep pin on screen** is on.
+  - **Missed** shows toasts you did not act on. It lasts **5 minutes**, then
+    disappears.
+  - **Visit Post** is always there: your classified topics. Clicking a topic
+    shows its saved posts in the same panel; clicking a post opens it on X.
+  - No separate EchoMark page or tab is opened.
 - **Clear library** stops any scan that is running, dismisses the celebration or
   visible reminder, clears the pin, and returns the popup to first-run. It does
   not restart auto-scroll; a new scan starts only when you press **Scan my saved
@@ -160,13 +166,13 @@ tests/
 - All interactive widgets come from ui-sdk so keyboard, focus, ARIA, and agent
   access are not hand-rolled.
 - Never show internal matching language (meaning percentage, family/word road,
-  strategy). Show only what the person needs: the topic, the saved post it
-  echoes, and the action.
+  strategy). The toast is one line and one small action; the pin holds the
+  missed inbox and the Visit Post library.
 - Reduced motion is respected; every control has a visible focus ring.
 
 ## Privacy
 
-- Permissions: `storage`, `offscreen`, and `tabs` (to open the saves page and
+- Permissions: `storage`, `offscreen`, and `tabs` (to open saved posts on X and
   the bookmarks tab).
 - Host access: `x.com` and `twitter.com` only.
 - The model runs locally in an offscreen document. Nothing is uploaded.
