@@ -11,8 +11,8 @@ const xPageHtml = `<!doctype html>
 const saves = [
   record("1", "kubernetes scaling runtime", [1, 0, 0, 0]),
   record("2", "kubernetes ingress routing", [1, 0, 0, 0]),
-  record("3", "ui typography systems", [0, 1, 0, 0]),
-  record("4", "ui color hierarchy", [0, 1, 0, 0]),
+  record("3", "typography systems", [0, 1, 0, 0]),
+  record("4", "typography hierarchy", [0, 1, 0, 0]),
 ];
 
 test("Visit Post browses topics and saved posts in the panel", async ({

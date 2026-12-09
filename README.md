@@ -9,8 +9,11 @@ Built with **WXT + React + [ui-sdk](https://ui-sdk.dev)**.
 
 1. You open X bookmarks once. EchoMark captures the pages X already loads and
    stores them locally in IndexedDB.
-2. It groups saves into topics, first by meaning (a local MiniLM embedding
-   model), then by an editable family dictionary, then by exact words.
+2. It groups saves into broad everyday topics — Sports, Movies & TV,
+   Relationships, Food & Cooking, Tech & Programming, and more — using a
+   134-name concept catalog and a local MiniLM embedding model. Saves that do
+   not fit a known topic are clustered by meaning and shared words, with a
+   safe **Other** fallback.
 3. While you scroll, it waits for a real reading pause. If the post in front of
    you matches a topic you saved, it shows one small reminder: **“Saved post:
    AWS & Cloud”**, a **View post** link, and a close.
@@ -31,6 +34,7 @@ analytics.
 | Interactive components | [`@ui-sdk/react`](https://ui-sdk.dev) (Button, Accordion, Switch, SegmentedControl, Input, AlertDialog, Toast) |
 | Local database | Dexie / IndexedDB |
 | Meaning model | `@huggingface/transformers` running MiniLM in an offscreen document |
+| Topic catalog | `public/concepts.json` — 134 everyday topics in 24 broad groups |
 | Tests | Vitest + Testing Library, Playwright with the real built extension |
 
 ## Quick start

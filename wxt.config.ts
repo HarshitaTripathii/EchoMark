@@ -8,7 +8,7 @@ export default defineConfig({
     short_name: "EchoMark",
     description:
       "While you scroll X, EchoMark quietly notices the topics you're reading and shows you what you already saved about them. Local, private, calm.",
-    version: "1.2.0",
+    version: "1.3.0",
     permissions: ["storage", "offscreen", "tabs"],
     host_permissions: ["https://x.com/*", "https://twitter.com/*"],
     icons: {
