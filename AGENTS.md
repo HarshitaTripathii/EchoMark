@@ -25,6 +25,10 @@ finish with `bun run verify`.
 
 - Pure logic lives in `src/lib/**` and takes data as arguments. No DOM, no
   `browser.*`, no Dexie inside the matcher, topics, parser, or vector helpers.
+- Topic grouping is concept-first: nearest concept in `public/concepts.json`,
+  then its broad group; saves that miss the catalog fall back to semantic
+  clustering and a final `Other` label. Keep this logic pure in
+  `src/lib/topics.ts`.
 - Extension API calls and Dexie live at the edges: `src/background/**`,
   `src/content/**`, and entrypoint hooks.
 - Every message is typed in `src/lib/messages.ts`. Add the request and response

@@ -1,6 +1,10 @@
 import { browser } from "wxt/browser";
 import { db } from "../lib/db";
-import { getStoredConcepts, loadFamilies } from "../lib/dictionary";
+import {
+  getStoredConcepts,
+  loadConceptGroups,
+  loadFamilies,
+} from "../lib/dictionary";
 import { analyzeReading } from "../lib/matcher";
 import { parseBookmarksJson } from "../lib/parse";
 import {
@@ -32,17 +36,20 @@ async function buildTopicsFor(
   minTweets?: number,
   limit?: number,
 ): Promise<Topic[]> {
-  const [settings, saves, concepts] = await Promise.all([
+  const [settings, saves, concepts, conceptGroups] = await Promise.all([
     getSettings(),
     db.saves.toArray(),
     getStoredConcepts(),
+    loadConceptGroups(),
   ]);
   return buildTopicsFromSaves(saves, {
     minTweets: minTweets ?? settings.topicMinTweetsForDisplay,
     limit: limit ?? settings.topicsShownInPopup,
     clusterSimilarityPercent: settings.clusterSimilarityPercent,
+    conceptBucketPercent: settings.conceptBucketPercent,
     conceptMatchPercent: settings.conceptMatchPercent,
     concepts,
+    conceptGroups,
   });
 }
 
@@ -183,18 +190,22 @@ async function handleRequest(
     }
 
     case "analyze-tweet": {
-      const [settings, saves, concepts, familyIndex] = await Promise.all([
-        getSettings(),
-        db.saves.toArray(),
-        getStoredConcepts(),
-        loadFamilies(),
-      ]);
+      const [settings, saves, concepts, conceptGroups, familyIndex] =
+        await Promise.all([
+          getSettings(),
+          db.saves.toArray(),
+          getStoredConcepts(),
+          loadConceptGroups(),
+          loadFamilies(),
+        ]);
       const topics = buildTopicsFromSaves(saves, {
         minTweets: settings.minSavesForMatch,
         limit: 100,
         clusterSimilarityPercent: settings.clusterSimilarityPercent,
+        conceptBucketPercent: settings.conceptBucketPercent,
         conceptMatchPercent: settings.conceptMatchPercent,
         concepts,
+        conceptGroups,
       });
       const vectors = await embedTexts([message.text]);
       const savesById = new Map(saves.map((save) => [save.id, save]));

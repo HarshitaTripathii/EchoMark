@@ -76,7 +76,7 @@ export function analyzeReading(input: AnalyzeInput): AnalyzeResult {
 
   if (input.currentVector) {
     for (const topic of topics) {
-      if (topic.kind !== "meaning") continue;
+      if (topic.kind !== "meaning" || topic.keyword === "Other") continue;
       const members = topic.tweetIds
         .map((id) => input.savesById.get(id))
         .filter((member): member is SaveRecord => Boolean(member?.embedding));
@@ -130,7 +130,7 @@ export function analyzeReading(input: AnalyzeInput): AnalyzeResult {
     }
 
     for (const topic of topics) {
-      if (topic.kind !== "meaning") continue;
+      if (topic.kind !== "meaning" || topic.keyword === "Other") continue;
       const terms = topicTerms(topic, input.families, input.familyWords);
       const sharesFamily = [...terms].some((term) => {
         const family = input.families.get(term);
@@ -174,6 +174,7 @@ export function analyzeReading(input: AnalyzeInput): AnalyzeResult {
       }
       if (
         topic.kind === "meaning" &&
+        topic.keyword !== "Other" &&
         topic.keywords.some((word) => tweetWords.has(word))
       ) {
         const anchor = latestMember(topic, input.savesById);

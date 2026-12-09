@@ -15,6 +15,7 @@ export type Settings = {
   syncCheckEveryMs: number;
   topicMinTweetsForDisplay: number;
   clusterSimilarityPercent: number;
+  conceptBucketPercent: number;
   conceptMatchPercent: number;
   topicsShownInPopup: number;
   meaningMatchPercent: number;
@@ -37,6 +38,7 @@ export const DEFAULT_SETTINGS: Settings = {
   syncCheckEveryMs: 3000,
   topicMinTweetsForDisplay: 2,
   clusterSimilarityPercent: 50,
+  conceptBucketPercent: 24,
   conceptMatchPercent: 42,
   topicsShownInPopup: 10,
   meaningMatchPercent: 50,

@@ -152,6 +152,26 @@ describe("analyzeReading", () => {
     });
   });
 
+  it("keeps the Other bucket out of reminders", () => {
+    const result = analyzeReading({
+      ...base,
+      topics: [
+        {
+          keyword: "Other",
+          kind: "meaning",
+          count: 2,
+          tweetIds: ["1", "2"],
+          keywords: ["kubernetes", "scaling"],
+        },
+      ],
+      text: "kubernetes scaling",
+      handle: "someone",
+      currentVector: [1, 0],
+    });
+    expect(result.road).toBe("none");
+    expect(result.matches).toEqual([]);
+  });
+
   it("stays quiet when nothing is close", () => {
     const result = analyzeReading({
       ...base,

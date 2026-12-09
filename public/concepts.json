@@ -1,6 +1,5 @@
 {
-  "_note": "EchoMark concept catalog — the REAL topic names your clusters can earn. Each concept gets a meaning coordinate; every cluster of saves takes the name of its nearest concept. Edit freely (then run 'bun run build' and reload).",
-
+  "_note": "EchoMark concept catalog — 134 everyday topics in 24 broad groups. Each concept gets a meaning coordinate; saves are grouped by their nearest broad topic. Edit freely (then run 'bun run build' and reload).",
   "concepts": [
     "System Design",
     "Databases",
@@ -36,6 +35,289 @@
     "Gaming",
     "Humor & Memes",
     "News & Current Affairs",
-    "Spirituality & Philosophy"
-  ]
+    "Spirituality & Philosophy",
+    "Movies & TV",
+    "Romance & Relationships",
+    "Fashion & Style",
+    "Beauty & Skincare",
+    "Parenting & Family",
+    "Home & Interior",
+    "Gardening",
+    "DIY & Crafts",
+    "Pets & Animals",
+    "Nature & Environment",
+    "History",
+    "Politics",
+    "Law & Policy",
+    "Psychology",
+    "Mental Health",
+    "Medicine & Public Health",
+    "Nutrition",
+    "Running & Cycling",
+    "Football",
+    "Cricket",
+    "Basketball",
+    "Tennis",
+    "Formula 1",
+    "Olympics",
+    "Esports",
+    "Anime & Manga",
+    "Comics & Superheroes",
+    "Books & Literature",
+    "Poetry",
+    "Language Learning",
+    "Education & Study",
+    "Teaching",
+    "Public Speaking",
+    "Negotiation",
+    "Leadership & Management",
+    "Remote Work",
+    "Freelancing",
+    "Side Hustles",
+    "Ecommerce",
+    "Personal Branding",
+    "SEO & Content Marketing",
+    "Sales",
+    "UX Research",
+    "Graphic Design",
+    "Illustration",
+    "Animation",
+    "Architecture",
+    "Urban Planning",
+    "Cars & Automotive",
+    "Aviation",
+    "Trains & Transit",
+    "Camping & Outdoors",
+    "Hiking",
+    "Fishing",
+    "Surfing",
+    "Skiing",
+    "Baking",
+    "Coffee",
+    "Tea",
+    "Wine & Cocktails",
+    "Restaurants",
+    "Street Food",
+    "Vegan & Vegetarian",
+    "Budgeting",
+    "Real Estate",
+    "Taxes",
+    "Retirement",
+    "Credit & Debt",
+    "Business News",
+    "Journalism",
+    "Podcasts",
+    "YouTube Creators",
+    "Social Media",
+    "Content Creation",
+    "Video Editing",
+    "Filmmaking",
+    "Theater & Acting",
+    "Dance",
+    "Art & Museums",
+    "Painting",
+    "Sneakers",
+    "Watches",
+    "Weddings",
+    "Dating",
+    "Family Life",
+    "Pregnancy & Baby",
+    "Volunteering",
+    "Religion",
+    "Meditation",
+    "Astrology",
+    "True Crime",
+    "Fantasy & Sci-Fi",
+    "Celebrity & Pop Culture",
+    "Classical Music",
+    "Hip Hop",
+    "Rock Music",
+    "Jazz",
+    "Concerts & Festivals",
+    "Music Production"
+  ],
+  "groups": {
+    "Tech & Programming": [
+      "System Design",
+      "Databases",
+      "AWS & Cloud",
+      "Kubernetes & Docker",
+      "DevOps & CI/CD",
+      "Web Development",
+      "Frontend",
+      "Backend & APIs",
+      "Mobile Development",
+      "DSA & Problem Solving"
+    ],
+    "AI & Data": [
+      "AI & LLMs",
+      "Machine Learning",
+      "Data Science"
+    ],
+    "Work & Career": [
+      "Career & Interviews",
+      "Roadmaps & Learning",
+      "Productivity",
+      "Leadership & Management",
+      "Remote Work",
+      "Freelancing",
+      "Public Speaking",
+      "Negotiation"
+    ],
+    "Business & Startups": [
+      "Startups & Founders",
+      "Marketing & Growth",
+      "Ecommerce",
+      "Personal Branding",
+      "SEO & Content Marketing",
+      "Sales",
+      "Side Hustles",
+      "Business News"
+    ],
+    "Money & Finance": [
+      "Finance & Investing",
+      "Budgeting",
+      "Real Estate",
+      "Taxes",
+      "Retirement",
+      "Credit & Debt",
+      "Crypto & Web3"
+    ],
+    "Health & Fitness": [
+      "Health & Fitness",
+      "Nutrition",
+      "Running & Cycling",
+      "Mental Health",
+      "Medicine & Public Health"
+    ],
+    "Food & Cooking": [
+      "Food & Recipes",
+      "Baking",
+      "Coffee",
+      "Tea",
+      "Wine & Cocktails",
+      "Restaurants",
+      "Street Food",
+      "Vegan & Vegetarian"
+    ],
+    "Travel & Outdoors": [
+      "Travel",
+      "Camping & Outdoors",
+      "Hiking",
+      "Fishing",
+      "Surfing",
+      "Skiing"
+    ],
+    "Sports": [
+      "Sports",
+      "Football",
+      "Cricket",
+      "Basketball",
+      "Tennis",
+      "Formula 1",
+      "Olympics"
+    ],
+    "Movies & TV": [
+      "Movies & TV",
+      "Filmmaking",
+      "Theater & Acting",
+      "Animation",
+      "Fantasy & Sci-Fi"
+    ],
+    "Music": [
+      "Music",
+      "Classical Music",
+      "Hip Hop",
+      "Rock Music",
+      "Jazz",
+      "Concerts & Festivals",
+      "Music Production",
+      "Dance"
+    ],
+    "Books & Writing": [
+      "Books & Literature",
+      "Poetry",
+      "Writing & Content",
+      "Journalism"
+    ],
+    "Art & Design": [
+      "Product & Design",
+      "UX Research",
+      "Graphic Design",
+      "Illustration",
+      "Art & Museums",
+      "Painting",
+      "Photography",
+      "Architecture"
+    ],
+    "Fashion & Beauty": [
+      "Fashion & Style",
+      "Beauty & Skincare",
+      "Sneakers",
+      "Watches"
+    ],
+    "Home & Family": [
+      "Home & Interior",
+      "Gardening",
+      "DIY & Crafts",
+      "Parenting & Family",
+      "Family Life",
+      "Pregnancy & Baby"
+    ],
+    "Relationships": [
+      "Romance & Relationships",
+      "Dating",
+      "Weddings"
+    ],
+    "Pets & Animals": [
+      "Pets & Animals"
+    ],
+    "Nature & Science": [
+      "Science",
+      "Space",
+      "Nature & Environment"
+    ],
+    "Society & News": [
+      "News & Current Affairs",
+      "Politics",
+      "Law & Policy",
+      "History",
+      "Urban Planning",
+      "Volunteering"
+    ],
+    "Mind & Spirituality": [
+      "Psychology",
+      "Spirituality & Philosophy",
+      "Religion",
+      "Meditation",
+      "Astrology",
+      "Motivation & Quotes"
+    ],
+    "Gaming": [
+      "Gaming",
+      "Esports"
+    ],
+    "Internet & Culture": [
+      "Humor & Memes",
+      "Social Media",
+      "YouTube Creators",
+      "Content Creation",
+      "Video Editing",
+      "Podcasts",
+      "Celebrity & Pop Culture",
+      "Anime & Manga",
+      "Comics & Superheroes",
+      "True Crime"
+    ],
+    "Learning & Language": [
+      "Education & Study",
+      "Teaching",
+      "Language Learning"
+    ],
+    "Cars & Transport": [
+      "Cars & Automotive",
+      "Aviation",
+      "Trains & Transit"
+    ]
+  }
 }

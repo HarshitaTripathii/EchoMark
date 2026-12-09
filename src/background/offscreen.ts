@@ -1,5 +1,6 @@
 import { browser } from "wxt/browser";
 import { db } from "../lib/db";
+import { needsConceptRefresh } from "../lib/concept-catalog";
 import { getStoredConcepts, loadConceptNames } from "../lib/dictionary";
 import type { Concept } from "../lib/types";
 import type { OffscreenRequest, OffscreenResponse } from "../lib/messages";
@@ -119,11 +120,11 @@ export async function embedBackfill(): Promise<void> {
 
 async function ensureConceptEmbeddings(): Promise<void> {
   try {
-    const existing = await getStoredConcepts();
-    if (existing.length > 0) return;
-
     const names = await loadConceptNames();
-    const vectors = await embedTexts(names);
+    const existing = await getStoredConcepts();
+    if (!needsConceptRefresh(names, existing)) return;
+
+    const vectors = await embedTexts(names, 60_000);
     const concepts: Concept[] = names
       .map((name, index) => ({ name, embedding: vectors[index] }))
       .filter((concept): concept is Concept => Boolean(concept.embedding));

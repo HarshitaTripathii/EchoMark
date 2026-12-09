@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { buildTopicsFromSaves, extractWords } from "@/lib/topics";
 import type { SaveRecord } from "@/lib/types";
@@ -24,6 +25,7 @@ const options = {
   minTweets: 2,
   limit: 10,
   clusterSimilarityPercent: 50,
+  conceptBucketPercent: 24,
   conceptMatchPercent: 42,
   concepts: [],
 };
@@ -57,7 +59,7 @@ describe("buildTopicsFromSaves", () => {
     });
   });
 
-  it("falls back to the two loudest words when no concept fits", () => {
+  it("falls back to the loudest shared words when no concept fits", () => {
     const topics = buildTopicsFromSaves(
       [
         save("1", "kubernetes scaling notes", [1, 0]),
@@ -66,7 +68,7 @@ describe("buildTopicsFromSaves", () => {
       ],
       options,
     );
-    expect(topics[0]?.keyword).toBe("kubernetes · scaling");
+    expect(topics[0]?.keyword).toMatch(/^kubernetes · /);
     expect(topics[0]?.keywords).toContain("kubernetes");
   });
 
@@ -81,7 +83,164 @@ describe("buildTopicsFromSaves", () => {
         concepts: [{ name: "Wrong Size", embedding: [1, 0, 0, 0] }],
       },
     );
-    expect(topics[0]?.keyword).toBe("kubernetes · scaling");
+    expect(topics[0]?.keyword).toMatch(/^kubernetes · /);
+  });
+
+  it("joins synonyms when the meaning match is strong even without a shared word", () => {
+    const topics = buildTopicsFromSaves(
+      [
+        save("1", "movie night", [1, 0]),
+        save("2", "cinema list", [0.99, 0.1]),
+      ],
+      {
+        ...options,
+        concepts: [{ name: "Movies & TV", embedding: [1, 0] }],
+      },
+    );
+    expect(topics).toHaveLength(1);
+    expect(topics[0]).toMatchObject({ keyword: "Movies & TV", count: 2 });
+  });
+
+  it("keeps unrelated themes apart when the meaning match is only middling", () => {
+    const topics = buildTopicsFromSaves(
+      [
+        save("1", "romantic dinner", [1, 0]),
+        save("2", "football match", [0.36, 0.933]),
+      ],
+      options,
+    );
+    expect(topics).toEqual([]);
+  });
+
+  it("groups different sports under one broad topic", () => {
+    const topics = buildTopicsFromSaves(
+      [
+        save("1", "football tactics", [0, 0, 1]),
+        save("2", "cricket final", [0, 1, 0]),
+        save("3", "basketball defense", [1, 0, 0]),
+      ],
+      {
+        ...options,
+        concepts: [
+          { name: "Football", embedding: [0, 0, 1] },
+          { name: "Cricket", embedding: [0, 1, 0] },
+          { name: "Basketball", embedding: [1, 0, 0] },
+        ],
+        conceptGroups: {
+          Football: "Sports",
+          Cricket: "Sports",
+          Basketball: "Sports",
+        },
+      },
+    );
+    expect(topics).toHaveLength(1);
+    expect(topics[0]).toMatchObject({ keyword: "Sports", count: 3 });
+  });
+
+  it("keeps a specific concept name when it dominates its broad group", () => {
+    const concepts = [
+      { name: "AWS & Cloud", embedding: [1, 0] },
+      { name: "Kubernetes & Docker", embedding: [0, 1] },
+    ];
+    const topics = buildTopicsFromSaves(
+      [
+        save("1", "aws lambda", [1, 0]),
+        save("2", "ec2 autoscaling", [1, 0]),
+        save("3", "s3 buckets", [1, 0]),
+        save("4", "rds backups", [1, 0]),
+        save("5", "kubernetes ingress", [0, 1]),
+      ],
+      {
+        ...options,
+        concepts,
+        conceptGroups: {
+          "AWS & Cloud": "Tech & Programming",
+          "Kubernetes & Docker": "Tech & Programming",
+        },
+      },
+    );
+    expect(topics).toHaveLength(1);
+    expect(topics[0]).toMatchObject({ keyword: "AWS & Cloud", count: 5 });
+  });
+
+  it("uses the broad group when no single concept dominates", () => {
+    const concepts = [
+      { name: "AWS & Cloud", embedding: [1, 0] },
+      { name: "Kubernetes & Docker", embedding: [0, 1] },
+    ];
+    const topics = buildTopicsFromSaves(
+      [
+        save("1", "aws lambda", [1, 0]),
+        save("2", "ec2 autoscaling", [1, 0]),
+        save("3", "kubernetes ingress", [0, 1]),
+      ],
+      {
+        ...options,
+        concepts,
+        conceptGroups: {
+          "AWS & Cloud": "Tech & Programming",
+          "Kubernetes & Docker": "Tech & Programming",
+        },
+      },
+    );
+    expect(topics).toHaveLength(1);
+    expect(topics[0]).toMatchObject({
+      keyword: "Tech & Programming",
+      count: 3,
+    });
+  });
+
+  it("uses Other when a cluster has no repeated word", () => {
+    const topics = buildTopicsFromSaves(
+      [
+        save("1", "alpha one", [1, 0]),
+        save("2", "beta two", [0.99, 0.01]),
+      ],
+      options,
+    );
+    expect(topics).toHaveLength(1);
+    expect(topics[0]).toMatchObject({ keyword: "Other", count: 2 });
+  });
+
+  it("separates romance, movies, and sports saves", () => {
+    const topics = buildTopicsFromSaves(
+      [
+        save("1", "romantic dinner date", [1, 0, 0]),
+        save("2", "romantic letter", [1, 0, 0]),
+        save("3", "movie review", [0, 1, 0]),
+        save("4", "movie trailer", [0, 1, 0]),
+        save("5", "football match", [0, 0, 1]),
+        save("6", "football tactics", [0, 0, 1]),
+      ],
+      {
+        ...options,
+        concepts: [
+          { name: "Movies & TV", embedding: [0, 1, 0] },
+          { name: "Sports", embedding: [0, 0, 1] },
+        ],
+      },
+    );
+    expect(topics).toHaveLength(3);
+    expect(topics.map((topic) => topic.keyword)).toEqual(
+      expect.arrayContaining(["Movies & TV", "Sports"]),
+    );
+    expect(topics.some((topic) => topic.keyword.startsWith("romantic"))).toBe(
+      true,
+    );
+  });
+
+  it("keeps Other as the last topic", () => {
+    const topics = buildTopicsFromSaves(
+      [
+        save("1", "alpha one", [1, 0]),
+        save("2", "alpha two", [1, 0]),
+        save("3", "alpha three", [1, 0]),
+        save("4", "beta", [0, 1]),
+        save("5", "gamma", [0.01, 0.99]),
+      ],
+      options,
+    );
+    expect(topics[topics.length - 1]?.keyword).toBe("Other");
   });
 
   it("creates author topics for handles you save often", () => {
@@ -121,5 +280,25 @@ describe("buildTopicsFromSaves", () => {
     );
     expect(topics).toHaveLength(1);
     expect(topics[0]?.count).toBe(3);
+  });
+});
+
+describe("concept catalog", () => {
+  it("covers everyday life as well as tech", () => {
+    const data = JSON.parse(
+      readFileSync("public/concepts.json", "utf8"),
+    ) as { concepts: string[]; groups: Record<string, string[]> };
+    expect(data.concepts.length).toBeGreaterThanOrEqual(100);
+    expect(data.concepts).toEqual(
+      expect.arrayContaining([
+        "Movies & TV",
+        "Romance & Relationships",
+        "Sports",
+        "Food & Recipes",
+        "Health & Fitness",
+      ]),
+    );
+    const grouped = Object.values(data.groups).flat();
+    expect(grouped.sort()).toEqual([...data.concepts].sort());
   });
 });
