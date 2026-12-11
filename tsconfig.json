@@ -10,6 +10,7 @@
     "scripts",
     "tests",
     "landing",
+    "worker/src",
     ".wxt/wxt.d.ts",
     "wxt.config.ts",
     "vitest.config.ts",

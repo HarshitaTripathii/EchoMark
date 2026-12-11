@@ -105,7 +105,12 @@ E2E conventions:
 ## Privacy invariants
 
 - Only `storage`, `offscreen`, and `tabs` permissions.
-- Host access only for `x.com` and `twitter.com`.
-- No network calls except loading packaged local model files and X's own page
-  requests.
-- Never add analytics, remote fonts, or a backend.
+- Host access only for `x.com`, `twitter.com`, and the optional email Worker.
+- The extension makes no network calls except packaged local model files, X's
+  own page requests, and the optional email Worker.
+- The email Worker stores only the email address, selected topic, author,
+  one-line post text, post URL, and last-sent timestamps. No full library, DMs,
+  or passwords.
+- The Resend API key lives only in the Worker secret. Never put it in the
+  extension, source, or a release.
+- Never add analytics, advertising pixels, remote fonts, or tracking links.

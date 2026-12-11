@@ -19,3 +19,6 @@ blob-report/
 public/offscreen/vendor/
 public/offscreen/ort/
 public/models/
+
+# worker local secrets
+worker/.dev.vars

@@ -1,0 +1,19 @@
+name = "echomark-email"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[vars]
+APP_URL = "https://echomark.harshita.xyz"
+EMAIL_ORIGIN = "https://email.harshita.xyz"
+FROM_EMAIL = "EchoMark <letters@harshita.xyz>"
+REPLY_TO = "hello@harshita.xyz"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "echomark-email"
+database_id = "REPLACE_WITH_D1_DATABASE_ID"
+migrations_dir = "migrations"
+
+[triggers]
+crons = ["0 9 * * *"]
