@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect } from "react";
 import {
   ArrowUpRightIcon,
   BookmarkIcon,
@@ -10,7 +10,14 @@ import {
   MailIcon,
   ReplyIcon,
   RepostIcon,
+  VerifiedIcon,
   ViewsIcon,
+  XBellIcon,
+  XBookmarkIcon,
+  XHomeIcon,
+  XLogo,
+  XSearchIcon,
+  XUserIcon,
 } from "./Logo";
 
 const RELEASES_URL =
@@ -88,45 +95,6 @@ function useReveal() {
   }, []);
 }
 
-function FloatingMarks() {
-  const marks = useMemo(
-    () =>
-      Array.from({ length: 16 }, (_, index) => {
-        const size = 14 + ((index * 9) % 28);
-        const x = (index * 41 + 7) % 94;
-        const y = (index * 29 + 11) % 76;
-        return {
-          id: index,
-          style: {
-            "--x": `${x}%`,
-            "--y": `${y}%`,
-            "--s": `${size}px`,
-            "--dur": `${16 + (index % 7) * 4}s`,
-            "--delay": `${-(index % 8) * 2.1}s`,
-            "--dx": `${(index % 2 === 0 ? 1 : -1) * (10 + (index % 5) * 5)}px`,
-            "--dy": `${-14 - (index % 6) * 7}px`,
-            "--rot": `${(index % 2 === 0 ? -1 : 1) * (4 + (index % 4) * 3)}deg`,
-            "--o": `${0.16 + (index % 4) * 0.045}`,
-            "--wave-dur": `${5.5 + (index % 4) * 1.4}s`,
-            "--wave-delay": `${-(index % 6) * 0.9}s`,
-          } as React.CSSProperties,
-        };
-      }),
-    [],
-  );
-
-  return (
-    <div className="floating-marks" aria-hidden="true">
-      {marks.map((mark) => (
-        <span className="floating-mark" key={mark.id} style={mark.style}>
-          <EchoMark />
-          <span className="mark-wave" />
-        </span>
-      ))}
-    </div>
-  );
-}
-
 function SiteBackground() {
   return (
     <>
@@ -146,7 +114,6 @@ function SiteBackground() {
           <path d="M-30 360C196 238 394 452 620 344s368-112 552 20 200 74 320 8" />
         </svg>
       </div>
-      <FloatingMarks />
     </>
   );
 }
@@ -195,62 +162,87 @@ function HeroVisual() {
       <div className="stage-glow" />
       <div className="x-stage">
         <div className="x-window">
-        <div className="x-bar">
-          <span className="x-logo">X</span>
-          <span className="x-title">Home</span>
-          <span className="x-spacer" />
-          <span className="x-compose">Post</span>
-        </div>
-        <div className="x-tabs">
-          <span className="x-tab active">For you</span>
-          <span className="x-tab">Following</span>
-        </div>
-        <div className="x-feed">
-          {X_POSTS.map((post, index) => (
-            <div className="x-post" key={post.handle}>
-              <span className={`x-avatar a-${index}`}>{post.initials}</span>
-              <div className="x-post-body">
-                <div className="x-post-meta">
-                  <strong>{post.name}</strong>
-                  <span>
-                    {post.handle} · {post.time}
-                  </span>
-                </div>
-                <p className="x-text">{post.text}</p>
-                <div className="x-actions">
-                  <span>
-                    <ReplyIcon />
-                    24
-                  </span>
-                  <span>
-                    <RepostIcon />
-                    118
-                  </span>
-                  <span>
-                    <LikeIcon />
-                    2.4K
-                  </span>
-                  <span>
-                    <ViewsIcon />
-                    18K
-                  </span>
-                </div>
+          <div className="x-app">
+            <aside className="x-rail">
+              <span className="x-rail-logo">
+                <XLogo />
+              </span>
+              <span className="x-rail-icon active">
+                <XHomeIcon />
+              </span>
+              <span className="x-rail-icon">
+                <XSearchIcon />
+              </span>
+              <span className="x-rail-icon">
+                <XBellIcon />
+              </span>
+              <span className="x-rail-icon">
+                <XBookmarkIcon />
+              </span>
+              <span className="x-rail-icon">
+                <XUserIcon />
+              </span>
+              <span className="x-rail-avatar">A</span>
+            </aside>
+            <div className="x-main">
+              <div className="x-bar">
+                <span className="x-title">Home</span>
+                <span className="x-spacer" />
+                <span className="x-compose">Post</span>
+              </div>
+              <div className="x-tabs">
+                <span className="x-tab active">For you</span>
+                <span className="x-tab">Following</span>
+              </div>
+              <div className="x-feed">
+                {X_POSTS.map((post, index) => (
+                  <div className="x-post" key={post.handle}>
+                    <span className={`x-avatar a-${index}`}>{post.initials}</span>
+                    <div className="x-post-body">
+                      <div className="x-post-meta">
+                        <strong>{post.name}</strong>
+                        <VerifiedIcon className="x-verified" />
+                        <span>
+                          {post.handle} · {post.time}
+                        </span>
+                      </div>
+                      <p className="x-text">{post.text}</p>
+                      <div className="x-actions">
+                        <span>
+                          <ReplyIcon />
+                          24
+                        </span>
+                        <span>
+                          <RepostIcon />
+                          118
+                        </span>
+                        <span>
+                          <LikeIcon />
+                          2.4K
+                        </span>
+                        <span>
+                          <ViewsIcon />
+                          18K
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                ))}
               </div>
             </div>
-          ))}
+          </div>
         </div>
-      </div>
 
-      <div className="float-toast">
-        <div className="float-toast-top">
-          <span className="float-mark">
-            <EchoMark />
-          </span>
-          <span className="float-title">Saved post: Sports</span>
-          <span className="float-x">×</span>
+        <div className="float-toast">
+          <div className="float-toast-top">
+            <span className="float-mark">
+              <EchoMark />
+            </span>
+            <span className="float-title">Saved post: Sports</span>
+            <span className="float-x">×</span>
+          </div>
+          <span className="float-action">View post</span>
         </div>
-        <span className="float-action">View post</span>
-      </div>
 
         <div className="float-inbox">
           <EchoMark />
