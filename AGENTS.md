@@ -64,9 +64,10 @@ E2E conventions:
   graceful family/literal fallback. `tests/e2e/ai.spec.ts` is model-gated: it
   skips without the model, and with `bun run vendor` it proves the offscreen
   room, embedding backfill, concept catalog, and a real meaning match.
-- The pin and Visit Post library are covered by `tests/e2e/inbox.spec.ts`.
-  `tests/e2e/toast.spec.ts` covers the one-line toast, the 5-minute missed
-  inbox, and the direct saved-tweet link.
+- The floating 24-hour Inbox handler is covered by
+  `tests/e2e/inbox.spec.ts`. `tests/e2e/toast.spec.ts` covers the one-line
+  toast, the 24-hour missed inbox, and the direct saved-tweet link. Topic
+  browsing lives in the popup and is covered by `tests/e2e/popup.spec.ts`.
 - Ignition/celebration is covered by `tests/e2e/celebration.spec.ts`. It arms
   `echomarkIgnitionAt`, clears `echomarkLastFullSync`, and drives a real sync.
   Keep its sync settings fast but deterministic; the page refetches the fake
@@ -91,13 +92,13 @@ E2E conventions:
 - Clearing the library must cancel the bookmarks sync, dismiss the celebration
   and toast, clear the inbox, and stamp `echomarkLastFullSync` so nothing
   restarts auto-scroll. A new scan starts only from the first-run action.
-- The sync pill sits left of the pin; the toast sits above the pin. The pin
-  must not move when a toast appears. Keep those boxes from overlapping.
-- The pin has two sections: **Missed** (toasts not acted on, 5-minute TTL) and
-  **Visit Post** (all classified topics). The pin stays while `keepPinVisible`
-  is on. The missed section disappears after 5 minutes; Visit Post remains. Do
-  not pre-render post counts in the pin. Do not show internal matching language
-  in the UI. The toast is one line plus a small View post link.
+- The sync pill sits left of the Inbox handler; the toast sits above it. The
+  handler must not move when a toast appears. Keep those boxes from overlapping.
+- The floating handler is a **24-hour Inbox only**. It shows missed
+  notifications, hides at zero, and never lists topics. Topic browsing lives in
+  the popup. Do not show internal matching language in the UI. The toast is one
+  line plus a small View post link. The handler's concave ear and panel share
+  the popup's obsidian-blue language.
 - Label every control. Run the agent test in `tests/unit/popup-agent.test.tsx`
   after changing the popup.
 

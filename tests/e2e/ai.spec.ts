@@ -73,7 +73,7 @@ test("the local meaning model embeds saves and matches a post", async ({
   );
 
   const page = await openPopup(context, extensionId);
-  await page.locator(".first-run h1").waitFor();
+  await page.locator(".brand-name").waitFor();
 
   const reply = await page.evaluate(
     async (body) => {

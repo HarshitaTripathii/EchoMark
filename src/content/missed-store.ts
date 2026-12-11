@@ -4,7 +4,7 @@ import { topicKey, wording } from "../lib/format";
 import type { Match, MissedItem } from "../lib/types";
 
 const MISSED_KEY = "echomarkMissed";
-const TTL_MS = 5 * 60 * 1000;
+export const MISSED_TTL_MS = 24 * 60 * 60 * 1000;
 const MAX_MISSED = 10;
 
 type MissedState = { items: MissedItem[] };
@@ -80,7 +80,7 @@ export async function addMissed(match: Match): Promise<void> {
     kind: match.kind,
     title: wording(match),
     url,
-    expiresAt: Date.now() + TTL_MS,
+    expiresAt: Date.now() + MISSED_TTL_MS,
   };
   const items = [
     ...state.items.filter((existing) => existing.key !== key),

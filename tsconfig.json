@@ -9,6 +9,7 @@
     "src",
     "scripts",
     "tests",
+    "landing",
     ".wxt/wxt.d.ts",
     "wxt.config.ts",
     "vitest.config.ts",

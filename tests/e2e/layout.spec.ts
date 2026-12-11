@@ -2,7 +2,7 @@ import { expect, test } from "./fixtures";
 import { bookmarksPageHtml, bookmarksResponse } from "./bookmarks-data";
 import { openPopup, record, seedLibrary } from "./helpers";
 
-test("the syncing pill does not overlap the pin", async ({
+test("the syncing pill does not overlap the inbox handler", async ({
   context,
   extensionId,
 }) => {
@@ -18,7 +18,21 @@ test("the syncing pill does not overlap the pin", async ({
   });
   await setup.evaluate(async () => {
     const api = (globalThis as any).chrome;
+    const now = Date.now();
     await api.storage.local.remove("echomarkLastFullSync");
+    await api.storage.local.set({
+      echomarkMissed: [
+        {
+          id: "layout-1",
+          key: "meaning:kubernetes",
+          keyword: "kubernetes",
+          kind: "meaning",
+          title: "Saved post: kubernetes",
+          url: "https://x.com/dev/status/1",
+          expiresAt: now + 24 * 60 * 60_000,
+        },
+      ],
+    });
   });
   await setup.close();
 
@@ -36,6 +50,9 @@ test("the syncing pill does not overlap the pin", async ({
   await expect(xPage.locator(".echo-sync-pill")).toBeVisible({
     timeout: 15_000,
   });
+  await expect(
+    xPage.getByRole("button", { name: "Inbox, 1 missed" }),
+  ).toBeVisible();
 
   const boxes = await xPage.evaluate(() => {
     const shadow = document.getElementById("echomark-root")?.shadowRoot;

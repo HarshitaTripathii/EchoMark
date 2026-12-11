@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { browser } from "wxt/browser";
 import { sendMessage } from "@/lib/messages";
 import type { Settings } from "@/lib/settings";
-import type { LibraryOverview } from "@/lib/types";
+import type { LibraryOverview, SaveRecord, Topic } from "@/lib/types";
 import { PopupApp } from "./PopupApp";
 
 function usePopup() {
@@ -88,6 +88,26 @@ function usePopup() {
     await refresh();
   }, [refresh]);
 
+  const onLoadTopicTweets = useCallback(
+    async (topic: Topic): Promise<SaveRecord[]> => {
+      try {
+        const response = await sendMessage({
+          kind: "get-topic-tweets",
+          topic: topic.keyword,
+          kindOf: topic.kind,
+        });
+        return response?.tweets ?? [];
+      } catch {
+        return [];
+      }
+    },
+    [],
+  );
+
+  const onOpenUrl = useCallback(async (url: string) => {
+    await sendMessage({ kind: "open-url", url });
+  }, []);
+
   return {
     overview,
     settings,
@@ -95,6 +115,8 @@ function usePopup() {
     onSync,
     onSaveSettings,
     onClear,
+    onLoadTopicTweets,
+    onOpenUrl,
   };
 }
 

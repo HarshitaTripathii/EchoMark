@@ -4,7 +4,7 @@ import {
   applyFrequency,
   mergeSettings,
 } from "@/lib/settings";
-import { actionLabel, topicKey, wording } from "@/lib/format";
+import { actionLabel, relativeTime, topicKey, wording } from "@/lib/format";
 import type { Match } from "@/lib/types";
 
 describe("settings", () => {
@@ -12,7 +12,8 @@ describe("settings", () => {
     const settings = mergeSettings({ readingPauseSeconds: 3 });
     expect(settings.readingPauseSeconds).toBe(3);
     expect(settings.syncPauseMs).toBe(DEFAULT_SETTINGS.syncPauseMs);
-    expect(settings.keepPinVisible).toBe(true);
+    expect(settings.emailEnabled).toBe(true);
+    expect(settings.emailStatus).toBe("idle");
   });
 
   it("applies the frequency preset when saving", () => {
@@ -33,6 +34,19 @@ describe("settings", () => {
     expect(settings.minGapBetweenToastsMinutes).toBe(
       DEFAULT_SETTINGS.minGapBetweenToastsMinutes,
     );
+  });
+});
+
+describe("relativeTime", () => {
+  it("formats elapsed sync time cleanly from seconds to multi-day gaps", () => {
+    const now = Date.now();
+    expect(relativeTime(null)).toBe("Not synced yet");
+    expect(relativeTime(now - 10_000)).toBe("Synced just now");
+    expect(relativeTime(now - 5 * 60_000)).toBe("Synced 5m ago");
+    expect(relativeTime(now - 2 * 3_600_000)).toBe("Synced 2h ago");
+    expect(relativeTime(now - 24 * 3_600_000)).toBe("Synced 1 day ago");
+    expect(relativeTime(now - 2 * 86_400_000)).toBe("Synced 2 days ago");
+    expect(relativeTime(now - 10 * 86_400_000)).toBe("Synced 10 days ago");
   });
 });
 

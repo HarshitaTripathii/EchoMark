@@ -50,48 +50,87 @@ describe("agent bridge", () => {
             setSettings((current) => ({ ...current, ...patch }));
           }}
           onClear={vi.fn()}
+          onLoadTopicTweets={vi.fn().mockResolvedValue([])}
+          onOpenUrl={vi.fn()}
         />
       );
     }
 
     render(<Harness />);
 
-    await user.click(screen.getByRole("button", { name: "Settings" }));
-
-    const components = agent
+    const homeComponents = agent
       .snapshot()
-      .filter((entry) => !entry.offPage && entry.component !== "more");
-
-    for (const entry of components) {
+      .filter(
+        (entry) =>
+          !entry.offPage &&
+          entry.component !== "more" &&
+          entry.component !== "closed",
+      );
+    for (const entry of homeComponents) {
       expect(
         entry.label,
         `${entry.component} ${entry.ref} has no name`,
       ).toBeTruthy();
     }
 
-    const labels = components.map((entry) => entry.label);
+    const homeLabels = homeComponents.map((entry) => entry.label);
     for (const label of [
+      "Popup sections",
+      "Remind me on X",
+      "Your library",
       "Sync now",
-      "EchoMark settings",
-      "Reminders while scrolling",
-      "Keep pin on screen",
-      "Reminder frequency",
-      "Reading pause",
-      "Clear library",
     ]) {
-      expect(labels, `${label} is missing from the snapshot`).toContain(label);
+      expect(homeLabels, `${label} is missing from Home snapshot`).toContain(
+        label,
+      );
     }
 
-    const result = await agent.act({
+    const remindResult = await agent.act({
+      steps: [{ ref: "Remind me on X", action: "setChecked", args: [false] }],
+    });
+    expect(remindResult.ok, remindResult.error?.message).toBe(true);
+    expect(onSaveSettings).toHaveBeenCalledWith({ remindersEnabled: false });
+
+    await user.click(screen.getByRole("tab", { name: "Settings" }));
+
+    const settingsComponents = agent
+      .snapshot()
+      .filter(
+        (entry) =>
+          !entry.offPage &&
+          entry.component !== "more" &&
+          entry.component !== "closed",
+      );
+    for (const entry of settingsComponents) {
+      expect(
+        entry.label,
+        `${entry.component} ${entry.ref} has no name`,
+      ).toBeTruthy();
+    }
+
+    const settingsLabels = settingsComponents.map((entry) => entry.label);
+    for (const label of [
+      "X bookmarks by email",
+      "Email address",
+      "Turn on",
+      "How EchoMark works",
+      "Clear library",
+    ]) {
+      expect(
+        settingsLabels,
+        `${label} is missing from Settings snapshot`,
+      ).toContain(label);
+    }
+
+    const emailResult = await agent.act({
       steps: [
-        { ref: "Reminders while scrolling", action: "setChecked", args: [false] },
-        { ref: "Reminder frequency", action: "setValue", args: ["rare"] },
+        { ref: "X bookmarks by email", action: "setChecked", args: [false] },
       ],
     });
-    expect(result.ok, result.error?.message).toBe(true);
-    expect(onSaveSettings).toHaveBeenCalledWith({ remindersEnabled: false });
+    expect(emailResult.ok, emailResult.error?.message).toBe(true);
     expect(onSaveSettings).toHaveBeenCalledWith({
-      reminderFrequency: "rare",
+      emailEnabled: false,
+      emailStatus: "idle",
     });
   });
 });

@@ -17,10 +17,10 @@ Built with **WXT + React + [ui-sdk](https://ui-sdk.dev)**.
 3. While you scroll, it waits for a real reading pause. If the post in front of
    you matches a topic you saved, it shows one small reminder: **“Saved post:
    AWS & Cloud”**, a **View post** link, and a close.
-4. If you do not tap the reminder, it waits in the pin for **5 minutes**. The
-   pin also has **Visit Post** — your classified topics. Clicking a topic shows
-   its saved posts inside the same small panel; each post opens directly on X
-   in the same tab, so back returns you to the feed.
+4. If you do not act on it, it waits in the **Inbox** for **24 hours**. The
+   Inbox is the only floating surface on X and hides when empty. Your classified
+   topics live in the popup's **Topics** tab; clicking a topic shows its saved
+   posts, and each post opens directly on X in the same tab.
 
 Everything stays in your browser. There is no server, no account, and no
 analytics.
@@ -76,17 +76,17 @@ It runs, in order:
 3. `wxt build` — the real extension bundle.
 4. `playwright test` — launches Chromium with the built extension and verifies:
    - first-run popup and dashboard;
-   - Visit Post topic and post browsing in the pin;
+   - Topics and saved-post browsing in the popup;
    - settings persistence and the clear-library confirmation;
    - the first-scan primary action;
    - bookmark capture through the MAIN-world page hook;
-   - the one-line toast, the View post link, the 5-minute missed inbox, and
-     explicit dismissal;
+   - the one-line toast, the View post link, the 24-hour Inbox, and explicit
+     dismissal;
    - the first-sync celebration dialog, including focus, Escape, and starting
      the scroll;
    - Clear Everything cancelling the sync, hiding the celebration/toast, and
      not restarting auto-scroll;
-   - the sync pill and pin never overlapping;
+   - the sync pill and Inbox handler never overlapping;
    - the local MiniLM path when `bun run vendor` has been run: saves get
      embeddings, a topic appears, and a related post matches by meaning. The
      test skips when the model files are absent.
@@ -111,7 +111,7 @@ CI runs the same `bun run verify` in
 src/
   entrypoints/
     background.ts          service worker bootstrap
-    content/index.tsx      in-page React overlay (toast, pin, sync, celebration)
+    content/index.tsx      in-page React overlay (toast, Inbox, sync, celebration)
     page-hook.content.ts   MAIN-world fetch/XHR listener for X bookmark pages
     offscreen/             typed offscreen AI room (MiniLM)
     popup/                 primary UI: scan, library, topics, settings
@@ -122,7 +122,7 @@ src/
     bookmarks-sync.ts      politely scrolls bookmarks and reports progress
     reading-watcher.ts     detects a reading pause on the centered post
     toast-store.ts         calm one-at-a-time toast voice
-    missed-store.ts        five-minute missed reminders for the pin
+    missed-store.ts        twenty-four-hour Inbox notifications
     overlay.css            isolated shadow-root styles
   lib/
     matcher.ts             pure three-road waterfall (tests)
@@ -148,12 +148,11 @@ tests/
   pin remembers everything that did not get a toast.
 - The toast is one line: **“Saved post: AWS & Cloud”** with a small **View
   post** link and a close. The link opens the saved tweet directly on X.
-- The pin stays on screen while **Settings → Keep pin on screen** is on.
-  - **Missed** shows toasts you did not act on. It lasts **5 minutes**, then
-    disappears.
-  - **Visit Post** is always there: your classified topics. Clicking a topic
-    shows its saved posts in the same panel; clicking a post opens it on X.
-  - No separate EchoMark page or tab is opened.
+- The floating **Inbox** appears only when a notification was missed. It lasts
+  **24 hours**, then disappears. When it is empty, the handler hides completely.
+- Topic browsing lives in the popup's **Topics** tab. Clicking a topic shows its
+  saved posts; clicking a post opens it on X in the same tab.
+- No separate EchoMark page or tab is opened.
 - **Clear library** stops any scan that is running, dismisses the celebration or
   visible reminder, clears the pin, and returns the popup to first-run. It does
   not restart auto-scroll; a new scan starts only when you press **Scan my saved
@@ -170,8 +169,8 @@ tests/
 - All interactive widgets come from ui-sdk so keyboard, focus, ARIA, and agent
   access are not hand-rolled.
 - Never show internal matching language (meaning percentage, family/word road,
-  strategy). The toast is one line and one small action; the pin holds the
-  missed inbox and the Visit Post library.
+  strategy). The toast is one line and one small action; the floating handler
+  holds the 24-hour Inbox, and the popup holds the topic library.
 - Reduced motion is respected; every control has a visible focus ring.
 
 ## Privacy

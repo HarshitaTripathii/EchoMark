@@ -29,7 +29,7 @@ test("Sync now forces a sync and does not re-arm celebration for an existing lib
     });
   }, seededStamp);
   await page.reload();
-  await expect(page.locator(".library-count")).toBeVisible();
+  await expect(page.locator(".lib-num")).toBeVisible();
   await context.route("https://x.com/**", async (route) => {
     const url = new URL(route.request().url());
     if (url.pathname.startsWith("/i/api/")) {

@@ -143,7 +143,11 @@ async function handleRequest(
     }
 
     case "open-url": {
-      if (!/^https:\/\/(x|twitter)\.com\//i.test(message.url)) {
+      if (
+        !/^https:\/\/((x|twitter)\.com\/|echomark\.harshita\.xyz(\/|$))/i.test(
+          message.url,
+        )
+      ) {
         return { ok: false };
       }
       const tabId = sender?.tab?.id;

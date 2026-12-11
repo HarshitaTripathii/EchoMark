@@ -23,7 +23,7 @@ export function relativeTime(timestamp: number | null): string {
   const hours = Math.round(minutes / 60);
   if (hours < 24) return `Synced ${hours}h ago`;
   const days = Math.round(hours / 24);
-  return `Synced ${days}d ago`;
+  return days === 1 ? "Synced 1 day ago" : `Synced ${days} days ago`;
 }
 
 export function savedOn(timestamp: number | undefined): string {

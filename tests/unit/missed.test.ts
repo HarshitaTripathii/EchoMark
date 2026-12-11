@@ -23,12 +23,12 @@ const match: Match = {
   },
 };
 
-describe("missed reminders", () => {
+describe("missed notifications", () => {
   beforeEach(async () => {
     await clearMissed();
   });
 
-  it("keeps a missed reminder for five minutes", async () => {
+  it("keeps a missed notification for twenty-four hours", async () => {
     await addMissed(match);
     const item = getMissedSnapshot().items[0];
     expect(item).toMatchObject({
@@ -36,7 +36,7 @@ describe("missed reminders", () => {
       title: "Saved post: AWS & Cloud",
       url: "https://x.com/awscloud/status/1",
     });
-    expect(item!.expiresAt - Date.now()).toBeGreaterThan(4.9 * 60_000);
+    expect(item!.expiresAt - Date.now()).toBeGreaterThan(23.9 * 60 * 60_000);
   });
 
   it("drops an expired reminder on refresh", async () => {

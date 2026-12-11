@@ -11,7 +11,7 @@ export async function openPopup(
 ): Promise<Page> {
   const page = await context.newPage();
   await page.goto(extensionUrl(extensionId, "popup.html"));
-  await page.locator(".library-count, .first-run h1").first().waitFor();
+  await page.locator(".lib-num, .brand-name").first().waitFor();
   return page;
 }
 

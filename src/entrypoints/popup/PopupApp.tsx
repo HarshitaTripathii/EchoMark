@@ -1,13 +1,6 @@
 "use client";
 
-import { useState } from "react";
-import {
-  Accordion,
-  AccordionHeader,
-  AccordionItem,
-  AccordionPanel,
-  AccordionTrigger,
-} from "@ui-sdk/react/accordion";
+import { useEffect, useState, type FormEvent } from "react";
 import {
   AlertDialog,
   AlertDialogBackdrop,
@@ -16,27 +9,32 @@ import {
   AlertDialogDescription,
   AlertDialogTitle,
   AlertDialogTrigger,
+  createAlertDialogController,
 } from "@ui-sdk/react/alert-dialog";
 import { Button } from "@ui-sdk/react/button";
-import {
-  Field,
-  FieldDescription,
-  FieldLabel,
-} from "@ui-sdk/react/field";
-import {
-  SegmentedControl,
-  SegmentedControlIndicator,
-  SegmentedControlItem,
-} from "@ui-sdk/react/segmented-control";
+import { Field, FieldDescription, FieldLabel } from "@ui-sdk/react/field";
+import { Input } from "@ui-sdk/react/input";
 import { Switch, SwitchThumb } from "@ui-sdk/react/switch";
 import {
-  ChevronDownIcon,
+  Tabs,
+  TabsIndicator,
+  TabsList,
+  TabsPanel,
+  TabsTab,
+  TabsTabIcon,
+} from "@ui-sdk/react/tabs";
+import {
+  ArrowUpRightIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
   EchoMark,
-  TrashIcon,
+  HomeIcon,
+  SettingsGearIcon,
+  TopicsGridIcon,
 } from "@/components/icons";
 import { relativeTime } from "@/lib/format";
 import type { Settings } from "@/lib/settings";
-import type { LibraryOverview } from "@/lib/types";
+import type { LibraryOverview, SaveRecord, Topic } from "@/lib/types";
 
 export type PopupAppProps = {
   overview: LibraryOverview | null;
@@ -45,19 +43,17 @@ export type PopupAppProps = {
   onSync: () => void | Promise<void>;
   onSaveSettings: (patch: Partial<Settings>) => void | Promise<void>;
   onClear: () => void | Promise<void>;
+  onLoadTopicTweets?: (topic: Topic) => Promise<SaveRecord[]>;
+  onOpenUrl?: (url: string) => void | Promise<void>;
 };
 
-const FREQUENCIES = [
-  { value: "rare", label: "Rare" },
-  { value: "balanced", label: "Balanced" },
-  { value: "often", label: "Often" },
-];
+type PopupTab = "home" | "topics" | "settings";
 
-const PAUSES = [
-  { value: "3", label: "3s" },
-  { value: "5", label: "5s" },
-  { value: "8", label: "8s" },
-];
+const SITE_URL = "https://echomark.harshita.xyz";
+
+function topicLabel(topic: Topic): string {
+  return topic.kind === "author" ? `@${topic.keyword}` : topic.keyword;
+}
 
 export function PopupApp({
   overview,
@@ -66,303 +62,554 @@ export function PopupApp({
   onSync,
   onSaveSettings,
   onClear,
+  onLoadTopicTweets,
+  onOpenUrl,
 }: PopupAppProps) {
-  const [showAllTopics, setShowAllTopics] = useState(false);
+  const [tab, setTab] = useState<PopupTab>("home");
+  const [selectedTopic, setSelectedTopic] = useState<Topic | null>(null);
+  const [topicPosts, setTopicPosts] = useState<SaveRecord[]>([]);
+  const [loadingPosts, setLoadingPosts] = useState(false);
+  const [emailDraft, setEmailDraft] = useState("");
+  const [emailError, setEmailError] = useState("");
+  const [clearOpen, setClearOpen] = useState(false);
+  const [clearDialog] = useState(() => createAlertDialogController());
+
+  useEffect(() => {
+    if (!overview || overview.count === 0) {
+      setSelectedTopic(null);
+      setTopicPosts([]);
+    }
+  }, [overview?.count]);
+
+  useEffect(() => {
+    if (!selectedTopic || !onLoadTopicTweets) {
+      setTopicPosts([]);
+      setLoadingPosts(false);
+      return;
+    }
+    let cancelled = false;
+    setLoadingPosts(true);
+    onLoadTopicTweets(selectedTopic)
+      .then((records) => {
+        if (!cancelled) {
+          setTopicPosts(records);
+          setLoadingPosts(false);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setTopicPosts([]);
+          setLoadingPosts(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedTopic, onLoadTopicTweets]);
 
   if (!overview) {
     return (
-      <main className="popup" aria-busy="true">
-        <Header />
-        <div className="first-run">
-          <h1>Reading your library…</h1>
+      <main className="popup-shell popup-loading" aria-busy="true">
+        <div className="brand-row">
+          <span className="mark">
+            <EchoMark />
+          </span>
+          <span className="brand-name">EchoMark</span>
         </div>
+        <p className="loading-note">Reading your library…</p>
       </main>
     );
   }
 
   const hasLibrary = overview.count > 0;
-  const topics = showAllTopics ? overview.topics : overview.topics.slice(0, 6);
+  const syncing = overview.sync.running;
+
+  const handleTabChange = (next: string | null) => {
+    if (next === "home" || next === "topics" || next === "settings") {
+      setTab(next);
+      if (next !== "topics") setSelectedTopic(null);
+    }
+  };
+
+  const handleClear = async () => {
+    await onClear();
+    setSelectedTopic(null);
+    setTopicPosts([]);
+    setTab("home");
+  };
+
+  const handleEmailSubmit = (event: FormEvent) => {
+    event.preventDefault();
+    const cleaned = emailDraft.trim();
+    if (!cleaned || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleaned)) {
+      setEmailError("Enter a valid email address.");
+      return;
+    }
+    setEmailError("");
+    setEmailDraft("");
+    void onSaveSettings({
+      emailEnabled: true,
+      emailAddress: cleaned,
+      emailStatus: "pending",
+    });
+  };
+
+  const clearTitle =
+    overview.count === 1
+      ? "Clear 1 saved post?"
+      : `Clear ${overview.count} saved posts?`;
 
   return (
-    <main className="popup">
-      <Header version={overview.version} />
-
-      {!hasLibrary ? (
-        <section className="first-run">
-          <h1>Your saves echo back.</h1>
-          <p>
-            Scan your X bookmarks once. While you scroll, EchoMark quietly
-            reminds you of what you already saved about the topic in front of
-            you.
-          </p>
-          <Button
-            className="echo-primary start-action"
-            aria-label="Scan my saved posts"
-            onClick={onStart}
-            pendingAnnouncement="Opening your saved posts"
+    <main className="popup-shell" data-modal-open={clearOpen}>
+      <Tabs
+        className="popup-tabs"
+        orientation="vertical"
+        value={tab}
+        onValueChange={handleTabChange}
+      >
+        <TabsList className="popup-rail" aria-label="Popup sections">
+          <TabsIndicator className="rail-indicator" />
+          <TabsTab className="rail-tab" value="home" aria-label="Home">
+            <TabsTabIcon>
+              <HomeIcon />
+            </TabsTabIcon>
+          </TabsTab>
+          <TabsTab className="rail-tab" value="topics" aria-label="Topics">
+            <TabsTabIcon>
+              <TopicsGridIcon />
+            </TabsTabIcon>
+          </TabsTab>
+          <TabsTab
+            className="rail-tab rail-tab-bottom"
+            value="settings"
+            aria-label="Settings"
           >
-            <span data-show="idle">Scan my saved posts</span>
-            <span data-show="pending">Opening your saves…</span>
-          </Button>
-          <p className="fine-print">
-            About a minute · Nothing leaves this browser
-          </p>
-        </section>
-      ) : (
-        <>
-          <section aria-label="Your library">
-            <div className="library">
-              <span className="library-count">{overview.count}</span>
-              <span className="library-label">saved posts</span>
-            </div>
-            <div className="library-meta">
-              <span>{relativeTime(overview.lastSyncAt)}</span>
-              <span className="dot" />
-              <span>
-                {overview.topicCount}{" "}
-                {overview.topicCount === 1 ? "topic" : "topics"}
+            <TabsTabIcon>
+              <SettingsGearIcon />
+            </TabsTabIcon>
+          </TabsTab>
+        </TabsList>
+
+        <div className="popup-stage">
+          <TabsPanel className="stage-panel" value="home">
+            <header className="brand-row">
+              <span className="mark">
+                <EchoMark />
               </span>
-            </div>
-          </section>
+              <h1 className="brand-name">EchoMark</h1>
+            </header>
 
-          <div className="sync-row">
-            <div
-              className="sync-status"
-              data-running={overview.sync.running}
-              aria-live="polite"
-            >
-              {overview.sync.running ? (
-                <>
-                  <span className="spinner" aria-hidden="true" />
-                  <span>Syncing — {overview.sync.count} posts</span>
-                </>
+            {!hasLibrary ? (
+              <section className="obs-card">
+                <p className="card-heading">Import your X bookmarks once.</p>
+                <p className="card-sub">
+                  EchoMark groups them locally and surfaces matches as you
+                  scroll.
+                </p>
+              </section>
+            ) : settings ? (
+              <section className="obs-card">
+                <Field className="remind-field">
+                  <div className="setting-inline">
+                    <FieldLabel className="card-heading">
+                      Remind me on X
+                    </FieldLabel>
+                    <Switch
+                      checked={settings.remindersEnabled}
+                      onCheckedChange={(checked) =>
+                        onSaveSettings({ remindersEnabled: checked })
+                      }
+                    >
+                      <SwitchThumb />
+                    </Switch>
+                  </div>
+                  <FieldDescription className="card-sub">
+                    {settings.remindersEnabled
+                      ? "Shows matching X bookmarks as you scroll."
+                      : "Paused. Your library stays safe."}
+                  </FieldDescription>
+                </Field>
+              </section>
+            ) : null}
+
+            <section className="obs-card lib-card" aria-label="Your library">
+              {hasLibrary ? (
+                <Button
+                  className="lib-door"
+                  aria-label="Your library"
+                  onClick={() => {
+                    setSelectedTopic(null);
+                    setTab("topics");
+                  }}
+                >
+                  <span className="lib-num">{overview.count}</span>
+                  <span className="lib-link">
+                    Your library
+                    <ChevronRightIcon className="row-chev" />
+                  </span>
+                  <span className="lib-meta" aria-live="polite">
+                    {syncing
+                      ? `Syncing — ${overview.sync.count} posts`
+                      : relativeTime(overview.lastSyncAt)}
+                  </span>
+                </Button>
               ) : (
-                <span>Ready when you scroll X</span>
+                <div className="lib-door lib-door-static">
+                  <span className="lib-num lib-num-empty">0</span>
+                  <span className="lib-link lib-link-empty">
+                    No saved posts yet
+                  </span>
+                  <span className="lib-meta">
+                    {syncing
+                      ? `Syncing — ${overview.sync.count} posts`
+                      : "Not synced yet"}
+                  </span>
+                </div>
               )}
-            </div>
-            <Button
-              className="echo-ghost"
-              onClick={onSync}
-              pendingAnnouncement="Opening your bookmarks"
-            >
-              Sync now
-            </Button>
-          </div>
 
-          <section aria-labelledby="topics-heading">
-            <div className="section-head">
-              <h2 id="topics-heading">Your topics</h2>
-              {overview.topics.length > 6 && !showAllTopics ? (
-                <span>{overview.topics.length}</span>
-              ) : null}
-            </div>
+              <Button
+                className={`echo-well ${!hasLibrary ? "is-import" : ""}`}
+                data-phase={syncing ? "syncing" : "idle"}
+                aria-label={hasLibrary ? "Sync now" : "Scan my saved posts"}
+                onClick={hasLibrary ? onSync : onStart}
+                pendingAnnouncement={
+                  hasLibrary
+                    ? "Opening your bookmarks"
+                    : "Opening your saved posts"
+                }
+              >
+                <svg
+                  className="well-svg"
+                  viewBox="0 0 76 76"
+                  aria-hidden="true"
+                >
+                  <circle
+                    cx="38"
+                    cy="38"
+                    r="36"
+                    fill="none"
+                    stroke="rgba(56, 108, 208, 0.16)"
+                    strokeWidth="1.8"
+                  />
+                  <circle
+                    className="well-arc"
+                    cx="38"
+                    cy="38"
+                    r="36"
+                    data-syncing={syncing}
+                  />
+                </svg>
+                <span className="iw" aria-hidden="true" />
+                <span className="iw iw2" aria-hidden="true" />
+                <span className="iw iw3" aria-hidden="true" />
+                <span className="well-label">
+                  {syncing
+                    ? `${overview.sync.count}`
+                    : hasLibrary
+                      ? "Sync"
+                      : "Import"}
+                </span>
+              </Button>
+            </section>
+          </TabsPanel>
 
-            {overview.topics.length === 0 ? (
-              <p className="empty-note">
-                Save a few posts on the same subject and your topics will
-                appear here.
-              </p>
+          <TabsPanel className="stage-panel" value="topics">
+            {!hasLibrary ? (
+              <>
+                <div className="panel-head">
+                  <h2 className="panel-title">Your topics</h2>
+                </div>
+                <div className="obs-card empty-box">
+                  <div className="empty-ic" aria-hidden="true">
+                    <TopicsGridIcon />
+                  </div>
+                  <p className="empty-title">No topics yet</p>
+                  <p className="empty-desc">
+                    Scan your X bookmarks to group your saved posts by topic.
+                  </p>
+                  <Button
+                    className="btn-sapphire cta-btn"
+                    aria-label="Scan bookmarks"
+                    onClick={onStart}
+                    pendingAnnouncement="Opening your saved posts"
+                  >
+                    Scan bookmarks
+                  </Button>
+                </div>
+              </>
+            ) : selectedTopic ? (
+              <>
+                <div className="panel-head">
+                  <Button
+                    className="back-btn"
+                    aria-label="Back to topics"
+                    onClick={() => setSelectedTopic(null)}
+                  >
+                    <ChevronLeftIcon />
+                    <span>{topicLabel(selectedTopic)}</span>
+                  </Button>
+                  <span className="panel-meta">
+                    {selectedTopic.count}{" "}
+                    {selectedTopic.count === 1 ? "post" : "posts"}
+                  </span>
+                </div>
+
+                {loadingPosts ? (
+                  <div className="obs-card empty-box empty-box-compact">
+                    <p className="empty-desc">Loading saved posts…</p>
+                  </div>
+                ) : topicPosts.length === 0 ? (
+                  <div className="obs-card empty-box empty-box-compact">
+                    <p className="empty-desc">
+                      No saved posts found for this topic.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="obs-list scroll-list">
+                    {topicPosts.map((post) => (
+                      <Button
+                        key={post.id}
+                        className="list-row post-row"
+                        aria-label={`Open post by @${post.authorHandle}`}
+                        onClick={() => onOpenUrl?.(post.url)}
+                      >
+                        <span className="post-copy">
+                          <span className="row-title">
+                            {post.text.trim() || post.url}
+                          </span>
+                          <span className="post-author">
+                            @{post.authorHandle} · Open on X
+                          </span>
+                        </span>
+                        <ArrowUpRightIcon className="row-ext" />
+                      </Button>
+                    ))}
+                  </div>
+                )}
+
+                <div className="stage-foot">
+                  <span>Opens directly on x.com</span>
+                </div>
+              </>
             ) : (
               <>
-                <ul className="topic-list">
-                  {topics.map((topic) => {
-                    const label =
-                      topic.kind === "author" ? `@${topic.keyword}` : topic.keyword;
-                    return (
-                      <li key={`${topic.kind}:${topic.keyword}`}>
-                        <div className="topic-row-static">
-                          <span className="topic-name">{label}</span>
-                          <span className="topic-count">{topic.count}</span>
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
-                {overview.topics.length > 6 ? (
-                  <Button
-                    className="echo-ghost topic-more"
-                    onClick={() => setShowAllTopics((value) => !value)}
-                  >
-                    {showAllTopics
-                      ? "Show fewer topics"
-                      : `Show all ${overview.topics.length} topics`}
-                  </Button>
-                ) : null}
+                <div className="panel-head">
+                  <h2 className="panel-title">Your topics</h2>
+                  {overview.topics.length > 0 ? (
+                    <span className="count-pill">{overview.topics.length}</span>
+                  ) : null}
+                </div>
+
+                {overview.topics.length === 0 ? (
+                  <div className="obs-card empty-box empty-box-compact">
+                    <p className="empty-desc">
+                      Save a few posts on the same subject and your topics will
+                      appear here.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="obs-list scroll-list">
+                    {overview.topics.map((topic) => {
+                      const label = topicLabel(topic);
+                      return (
+                        <Button
+                          key={`${topic.kind}:${topic.keyword}`}
+                          className="list-row"
+                          aria-label={`Open ${label}`}
+                          onClick={() => setSelectedTopic(topic)}
+                        >
+                          <span className="row-title row-title-bold">
+                            {label}
+                          </span>
+                          <span className="row-right">
+                            <span className="row-meta">{topic.count}</span>
+                            <ChevronRightIcon className="row-chev" />
+                          </span>
+                        </Button>
+                      );
+                    })}
+                  </div>
+                )}
+
+                <div className="stage-foot">
+                  <span>
+                    {overview.count} saved{" "}
+                    {overview.count === 1 ? "post" : "posts"} ·{" "}
+                    {overview.topicCount}{" "}
+                    {overview.topicCount === 1 ? "topic" : "topics"}
+                  </span>
+                </div>
               </>
             )}
-          </section>
+          </TabsPanel>
 
-          {settings ? (
-            <SettingsPanel
-              settings={settings}
-              version={overview.version}
-              onSaveSettings={onSaveSettings}
-              onClear={onClear}
-            />
-          ) : null}
-        </>
-      )}
+          <TabsPanel className="stage-panel" value="settings">
+            <div className="panel-head">
+              <h2 className="panel-title">Settings</h2>
+            </div>
+
+            {settings ? (
+              <section className="obs-card">
+                <Field className="remind-field">
+                  <div className="setting-inline">
+                    <FieldLabel className="card-heading">
+                      X bookmarks by email
+                    </FieldLabel>
+                    <Switch
+                      checked={settings.emailEnabled}
+                      onCheckedChange={(checked) =>
+                        onSaveSettings({
+                          emailEnabled: checked,
+                          ...(!checked ? { emailStatus: "idle" } : {}),
+                        })
+                      }
+                    >
+                      <SwitchThumb />
+                    </Switch>
+                  </div>
+                  <FieldDescription className="card-sub">
+                    {emailStatusSummary(settings)}
+                  </FieldDescription>
+                </Field>
+
+                {settings.emailEnabled && settings.emailStatus === "idle" ? (
+                  <form className="mail-form" onSubmit={handleEmailSubmit}>
+                    <Input
+                      className="mail-inp"
+                      type="email"
+                      placeholder="you@example.com"
+                      aria-label="Email address"
+                      value={emailDraft}
+                      onValueChange={(value) => {
+                        setEmailDraft(value);
+                        if (emailError) setEmailError("");
+                      }}
+                    />
+                    <Button className="btn-sapphire mail-go" type="submit">
+                      Turn on
+                    </Button>
+                  </form>
+                ) : null}
+
+                {settings.emailEnabled && settings.emailStatus !== "idle" ? (
+                  <div
+                    className={`mail-actions ${
+                      settings.emailStatus === "pending" ? "is-single" : ""
+                    }`}
+                  >
+                    {settings.emailStatus === "paused" ? (
+                      <Button
+                        className="btn-sub btn-sub-pri"
+                        onClick={() =>
+                          onSaveSettings({ emailStatus: "confirmed" })
+                        }
+                      >
+                        Resume
+                      </Button>
+                    ) : settings.emailStatus === "confirmed" ? (
+                      <Button
+                        className="btn-sub"
+                        onClick={() =>
+                          onSaveSettings({ emailStatus: "paused" })
+                        }
+                      >
+                        Pause 30 days
+                      </Button>
+                    ) : null}
+                    <Button
+                      className="btn-sub"
+                      onClick={() => {
+                        setEmailDraft(settings.emailAddress);
+                        void onSaveSettings({ emailStatus: "idle" });
+                      }}
+                    >
+                      Change email
+                    </Button>
+                  </div>
+                ) : null}
+
+                {emailError ? (
+                  <p className="mail-error" role="alert">
+                    {emailError}
+                  </p>
+                ) : null}
+              </section>
+            ) : null}
+
+            <div className="obs-list">
+              <Button
+                className="list-row"
+                onClick={() => onOpenUrl?.(SITE_URL)}
+              >
+                <span className="row-title">How EchoMark works</span>
+                <ArrowUpRightIcon className="row-ext" />
+              </Button>
+
+              <AlertDialogTrigger
+                controller={clearDialog}
+                className="list-row row-danger"
+                disabled={!hasLibrary}
+                aria-label="Clear library"
+              >
+                <span className="row-title row-title-inherit">
+                  Clear library
+                </span>
+                <span className="row-meta">{overview.count} saved</span>
+              </AlertDialogTrigger>
+            </div>
+
+            <div className="stage-foot">
+              <span>
+                {settings?.emailEnabled && settings.emailStatus === "confirmed"
+                  ? "Local library + email"
+                  : "Local library"}
+              </span>
+            </div>
+          </TabsPanel>
+        </div>
+      </Tabs>
+
+      <AlertDialog
+        controller={clearDialog}
+        open={clearOpen}
+        onOpenChange={setClearOpen}
+      >
+        <AlertDialogBackdrop />
+        <AlertDialogContent className="clear-dialog-sq">
+          <AlertDialogTitle>{clearTitle}</AlertDialogTitle>
+          <AlertDialogDescription>
+            Deletes your local library and topics. Your X bookmarks stay
+            untouched.
+          </AlertDialogDescription>
+          <div className="dialog-actions-stack">
+            <AlertDialogClose
+              className="echo-modal-danger"
+              value="confirm"
+              data-agent-confirm="Deletes every saved post EchoMark has stored"
+              action={handleClear}
+            >
+              Clear library
+            </AlertDialogClose>
+            <AlertDialogClose className="echo-modal-keep">
+              Keep library
+            </AlertDialogClose>
+          </div>
+        </AlertDialogContent>
+      </AlertDialog>
     </main>
   );
 }
 
-function Header({ version }: { version?: string }) {
-  return (
-    <header className="popup-head">
-      <div className="brand">
-        <span className="mark">
-          <EchoMark />
-        </span>
-        EchoMark
-      </div>
-      <span className="head-note privacy-line">
-        <span className="lock" />
-        Private
-      </span>
-      {version ? <span className="visually-hidden">Version {version}</span> : null}
-    </header>
-  );
-}
-
-function SettingsPanel({
-  settings,
-  version,
-  onSaveSettings,
-  onClear,
-}: {
-  settings: Settings;
-  version: string;
-  onSaveSettings: (patch: Partial<Settings>) => void | Promise<void>;
-  onClear: () => void | Promise<void>;
-}) {
-  return (
-    <Accordion className="settings" aria-label="EchoMark settings">
-      <AccordionItem value="settings">
-        <AccordionHeader>
-          <AccordionTrigger>
-            Settings
-            <ChevronDownIcon aria-hidden="true" />
-          </AccordionTrigger>
-        </AccordionHeader>
-        <AccordionPanel>
-          <Field className="setting">
-            <div className="setting-inline">
-              <div className="setting-copy">
-                <FieldLabel>Reminders while scrolling</FieldLabel>
-                <FieldDescription>
-                  Show a small note when a post matches something you saved.
-                </FieldDescription>
-              </div>
-              <Switch
-                checked={settings.remindersEnabled}
-                onCheckedChange={(checked) =>
-                  onSaveSettings({ remindersEnabled: checked })
-                }
-              >
-                <SwitchThumb />
-              </Switch>
-            </div>
-          </Field>
-
-          <Field className="setting">
-            <div className="setting-inline">
-              <div className="setting-copy">
-                <FieldLabel>Keep pin on screen</FieldLabel>
-                <FieldDescription>
-                  Keep your saved-topic pin visible while you scroll.
-                </FieldDescription>
-              </div>
-              <Switch
-                checked={settings.keepPinVisible}
-                onCheckedChange={(checked) =>
-                  onSaveSettings({ keepPinVisible: checked })
-                }
-              >
-                <SwitchThumb />
-              </Switch>
-            </div>
-          </Field>
-
-          <Field className="setting">
-            <FieldLabel>Reminder frequency</FieldLabel>
-            <SegmentedControl
-              value={settings.reminderFrequency}
-              onValueChange={(value) => {
-                if (value) {
-                  onSaveSettings({
-                    reminderFrequency: value as Settings["reminderFrequency"],
-                  });
-                }
-              }}
-            >
-              <SegmentedControlIndicator />
-              {FREQUENCIES.map((option) => (
-                <SegmentedControlItem key={option.value} value={option.value}>
-                  {option.label}
-                </SegmentedControlItem>
-              ))}
-            </SegmentedControl>
-          </Field>
-
-          <Field className="setting">
-            <FieldLabel>Reading pause</FieldLabel>
-            <SegmentedControl
-              value={String(settings.readingPauseSeconds)}
-              onValueChange={(value) => {
-                if (value) {
-                  onSaveSettings({ readingPauseSeconds: Number(value) });
-                }
-              }}
-            >
-              <SegmentedControlIndicator />
-              {PAUSES.map((option) => (
-                <SegmentedControlItem key={option.value} value={option.value}>
-                  {option.label}
-                </SegmentedControlItem>
-              ))}
-            </SegmentedControl>
-            <FieldDescription>
-              How long you rest on a post before EchoMark reads it.
-            </FieldDescription>
-          </Field>
-
-          <AlertDialog>
-            <AlertDialogTrigger className="echo-ghost setting-clear">
-              <TrashIcon aria-hidden="true" />
-              Clear library
-            </AlertDialogTrigger>
-            <AlertDialogBackdrop />
-            <AlertDialogContent>
-              <AlertDialogTitle>Clear your library?</AlertDialogTitle>
-              <AlertDialogDescription>
-                EchoMark will forget every saved post. Your bookmarks on X stay
-                untouched, and you can scan again anytime.
-              </AlertDialogDescription>
-              <div className="dialog-actions">
-                <AlertDialogClose className="echo-quiet">
-                  Keep library
-                </AlertDialogClose>
-                <AlertDialogClose
-                  className="echo-danger"
-                  value="confirm"
-                  data-agent-confirm="Deletes every saved post EchoMark has stored"
-                  action={onClear}
-                >
-                  Clear everything
-                </AlertDialogClose>
-              </div>
-            </AlertDialogContent>
-          </AlertDialog>
-
-          <div className="settings-footer">
-            <span className="privacy-line">
-              <span className="lock" />
-              Local only
-            </span>
-            <span>v{version}</span>
-          </div>
-        </AccordionPanel>
-      </AccordionItem>
-    </Accordion>
-  );
+function emailStatusSummary(settings: Settings): string {
+  if (!settings.emailEnabled) return "Off · No emails will be sent.";
+  if (settings.emailStatus === "pending") {
+    return `Check ${settings.emailAddress} to confirm.`;
+  }
+  if (settings.emailStatus === "confirmed") {
+    return `On · ${settings.emailAddress}`;
+  }
+  if (settings.emailStatus === "paused") {
+    return `Paused for 30 days · ${settings.emailAddress}`;
+  }
+  return "On · Add your email to start.";
 }

@@ -20,11 +20,11 @@ async function routeBookmarks(context: Parameters<typeof openPopup>[0]) {
 }
 
 async function clearLibrary(page: import("@playwright/test").Page) {
-  await page.getByRole("button", { name: "Settings" }).click();
+  await page.getByRole("tab", { name: "Settings" }).click();
   await page.getByRole("button", { name: "Clear library" }).click();
   const dialog = page.getByRole("alertdialog");
   await expect(dialog).toBeVisible();
-  await dialog.getByRole("button", { name: "Clear everything" }).click();
+  await dialog.getByRole("button", { name: "Clear library" }).click();
 }
 
 test("Clear Everything closes the celebration and cancels the sync", async ({
@@ -74,7 +74,7 @@ test("Clear Everything closes the celebration and cancels the sync", async ({
   await expect(dialog).toHaveCount(0);
   await expect(xPage.locator(".echo-sync-pill")).toHaveCount(0);
   await expect(
-    popup.getByRole("heading", { name: "Your saves echo back." }),
+    popup.getByRole("button", { name: "Scan my saved posts" }),
   ).toBeVisible();
 });
 
@@ -130,7 +130,6 @@ test("Clear Everything dismisses a visible reminder", async ({
     settings: {
       readingPauseSeconds: 1,
       toastLifetimeSeconds: 20,
-      keepPinVisible: true,
       meaningMatchPercent: 45,
     },
   });
@@ -166,7 +165,7 @@ test("Clear Everything dismisses a visible reminder", async ({
     xPage.locator('[data-slot="toast-title"]'),
   ).toHaveCount(0, { timeout: 5_000 });
   await expect(
-    xPage.getByRole("button", { name: "Saved posts" }),
-  ).toBeVisible();
+    xPage.getByRole("button", { name: /Inbox/ }),
+  ).toHaveCount(0);
   expect(await readSaves(popup)).toHaveLength(0);
 });

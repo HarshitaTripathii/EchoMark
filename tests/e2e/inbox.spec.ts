@@ -1,5 +1,5 @@
 import { expect, test } from "./fixtures";
-import { openPopup, record, seedLibrary } from "./helpers";
+import { openPopup } from "./helpers";
 
 const xPageHtml = `<!doctype html>
 <html>
@@ -8,104 +8,75 @@ const xPageHtml = `<!doctype html>
   </body>
 </html>`;
 
-const saves = [
-  record("1", "kubernetes scaling runtime", [1, 0, 0, 0]),
-  record("2", "kubernetes ingress routing", [1, 0, 0, 0]),
-  record("3", "typography systems", [0, 1, 0, 0]),
-  record("4", "typography hierarchy", [0, 1, 0, 0]),
-];
+async function openX(
+  context: Parameters<typeof openPopup>[0],
+  extensionId: string,
+) {
+  await context.route("https://x.com/**", async (route) => {
+    await route.fulfill({ contentType: "text/html", body: xPageHtml });
+  });
+  const xPage = await context.newPage();
+  await xPage.goto("https://x.com/home");
+  return xPage;
+}
 
-test("Visit Post browses topics and saved posts in the panel", async ({
+test("the inbox handler hides when nothing is missed", async ({
   context,
   extensionId,
 }) => {
   const setup = await openPopup(context, extensionId);
-  await seedLibrary(setup, {
-    records: saves,
-    settings: { keepPinVisible: true, minSavesForMatch: 2 },
+  await setup.close();
+
+  const xPage = await openX(context, extensionId);
+  await expect(
+    xPage.getByRole("button", { name: /Inbox/ }),
+  ).toHaveCount(0);
+});
+
+test("the inbox handler opens a saved post and then disappears", async ({
+  context,
+  extensionId,
+}) => {
+  const setup = await openPopup(context, extensionId);
+  await setup.evaluate(async () => {
+    const api = (globalThis as any).chrome;
+    const now = Date.now();
+    await api.storage.local.set({
+      echomarkMissed: [
+        {
+          id: "missed-test-1",
+          key: "meaning:kubernetes",
+          keyword: "kubernetes",
+          kind: "meaning",
+          title: "Saved post: kubernetes",
+          url: "https://x.com/dev/status/1",
+          expiresAt: now + 24 * 60 * 60_000,
+        },
+      ],
+    });
   });
   await setup.close();
 
-  await context.route("https://x.com/**", async (route) => {
-    await route.fulfill({ contentType: "text/html", body: xPageHtml });
-  });
-
-  const xPage = await context.newPage();
-  await xPage.goto("https://x.com/home");
+  const xPage = await openX(context, extensionId);
   const pageCount = context.pages().length;
-  const pin = xPage.getByRole("button", { name: "Saved posts" });
-  await expect(pin).toBeVisible();
+  const inbox = xPage.getByRole("button", { name: "Inbox, 1 missed" });
+  await expect(inbox).toBeVisible();
 
-  await pin.click();
-  await expect(xPage.getByText("Visit Post")).toBeVisible();
-
-  await xPage
-    .getByRole("button", { name: /Visit kubernetes/ })
-    .click();
+  await inbox.click();
+  await expect(xPage.getByRole("group", { name: "Inbox" })).toBeVisible();
+  await expect(xPage.getByText("24h window")).toBeVisible();
   await expect(
-    xPage.getByRole("button", { name: "Back to topics" }),
+    xPage.getByRole("button", { name: /Open saved post: Saved post:/ }),
   ).toBeVisible();
 
   await xPage
-    .getByRole("button", { name: /Open post by @/ })
-    .first()
+    .getByRole("button", { name: /Open saved post: Saved post:/ })
     .click();
   await xPage.waitForURL(/\/status\/\d+/);
   expect(context.pages()).toHaveLength(pageCount);
 
   await xPage.goBack();
   await expect(
-    xPage.getByRole("button", { name: "Saved posts" }),
-  ).toBeVisible();
-  await xPage.getByRole("button", { name: "Saved posts" }).click();
-  await expect(
-    xPage.getByRole("button", { name: /Visit typography/ }),
-  ).toBeVisible();
-});
-
-test("the pin can be hidden from settings", async ({
-  context,
-  extensionId,
-}) => {
-  const setup = await openPopup(context, extensionId);
-  await seedLibrary(setup, {
-    records: saves,
-    settings: { keepPinVisible: true },
-  });
-  await setup.close();
-
-  await context.route("https://x.com/**", async (route) => {
-    await route.fulfill({ contentType: "text/html", body: xPageHtml });
-  });
-
-  const xPage = await context.newPage();
-  await xPage.goto("https://x.com/home");
-  const pageCount = context.pages().length;
-  const pin = xPage.getByRole("button", { name: "Saved posts" });
-  await expect(pin).toBeVisible();
-
-  const helper = await openPopup(context, extensionId);
-  await helper.evaluate(async () => {
-    const api = (globalThis as any).chrome;
-    const saved = await api.storage.local.get(["echomarkSettings"]);
-    await api.storage.local.set({
-      echomarkSettings: {
-        ...(saved.echomarkSettings ?? {}),
-        keepPinVisible: false,
-      },
-    });
-  });
-  await expect(pin).toHaveCount(0, { timeout: 10_000 });
-
-  await helper.evaluate(async () => {
-    const api = (globalThis as any).chrome;
-    const saved = await api.storage.local.get(["echomarkSettings"]);
-    await api.storage.local.set({
-      echomarkSettings: {
-        ...(saved.echomarkSettings ?? {}),
-        keepPinVisible: true,
-      },
-    });
-  });
-  await expect(pin).toBeVisible({ timeout: 10_000 });
+    xPage.getByRole("button", { name: /Inbox/ }),
+  ).toHaveCount(0);
 });

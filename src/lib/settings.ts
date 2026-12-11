@@ -1,9 +1,13 @@
 export type ReminderFrequency = "rare" | "balanced" | "often";
+export type EmailStatus = "idle" | "pending" | "confirmed" | "paused";
 
 export type Settings = {
   readingPauseSeconds: number;
   remindersEnabled: boolean;
-  keepPinVisible: boolean;
+  emailEnabled: boolean;
+  emailAddress: string;
+  emailStatus: EmailStatus;
+  emailPromptDismissed: boolean;
   reminderFrequency: ReminderFrequency;
   minGapBetweenToastsMinutes: number;
   quietAfterIgnoreHours: number;
@@ -26,7 +30,10 @@ export type Settings = {
 export const DEFAULT_SETTINGS: Settings = {
   readingPauseSeconds: 5,
   remindersEnabled: true,
-  keepPinVisible: true,
+  emailEnabled: true,
+  emailAddress: "",
+  emailStatus: "idle",
+  emailPromptDismissed: false,
   reminderFrequency: "balanced",
   minGapBetweenToastsMinutes: 3,
   quietAfterIgnoreHours: 24,

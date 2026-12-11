@@ -48,36 +48,18 @@ async function openX(
   return xPage;
 }
 
-test("shows a one-line reminder and opens the saved tweet", async ({
+test("shows a one-line notification and opens the saved tweet", async ({
   context,
   extensionId,
 }) => {
   const xPage = await openX(context, extensionId);
   const pageCount = context.pages().length;
-  const pinTopBefore = await xPage.evaluate(() => {
-    const shadow = document.getElementById("echomark-root")?.shadowRoot;
-    const pin = shadow?.querySelector(".echo-recall-handle");
-    return pin?.getBoundingClientRect().top ?? 0;
-  });
 
   await expect(
     xPage.locator('[data-slot="toast-title"]', {
       hasText: "Saved post: kubernetes",
     }),
   ).toBeVisible({ timeout: 20_000 });
-  await xPage.waitForTimeout(350);
-
-  const layout = await xPage.evaluate(() => {
-    const shadow = document.getElementById("echomark-root")?.shadowRoot;
-    const toast = shadow?.querySelector(".echo-toast");
-    const pin = shadow?.querySelector(".echo-recall-handle");
-    return {
-      toast: toast?.getBoundingClientRect().toJSON(),
-      pin: pin?.getBoundingClientRect().toJSON(),
-    };
-  });
-  expect(layout.pin!.top).toBeCloseTo(pinTopBefore, 0);
-  expect(layout.toast!.bottom).toBeLessThanOrEqual(layout.pin!.top);
 
   await xPage.getByRole("button", { name: "View post" }).click();
   await xPage.waitForURL(/\/status\/\d+/);
@@ -85,52 +67,33 @@ test("shows a one-line reminder and opens the saved tweet", async ({
 
   await xPage.goBack();
   await expect(
-    xPage.getByRole("button", { name: /Saved posts/ }),
-  ).toBeVisible();
+    xPage.getByRole("button", { name: /Inbox/ }),
+  ).toHaveCount(0);
 });
 
-test("an ignored reminder waits in the pin for five minutes", async ({
+test("an ignored notification waits in the inbox for 24 hours", async ({
   context,
   extensionId,
 }) => {
   const xPage = await openX(context, extensionId);
   const pageCount = context.pages().length;
-  const pinTopBefore = await xPage.evaluate(() => {
-    const shadow = document.getElementById("echomark-root")?.shadowRoot;
-    const pin = shadow?.querySelector(".echo-recall-handle");
-    return pin?.getBoundingClientRect().top ?? 0;
-  });
 
   await expect(
     xPage.locator('[data-slot="toast-title"]', {
       hasText: "Saved post: kubernetes",
     }),
   ).toBeVisible({ timeout: 20_000 });
-  await xPage.waitForTimeout(350);
-
-  const layout = await xPage.evaluate(() => {
-    const shadow = document.getElementById("echomark-root")?.shadowRoot;
-    const toast = shadow?.querySelector(".echo-toast");
-    const pin = shadow?.querySelector(".echo-recall-handle");
-    return {
-      toast: toast?.getBoundingClientRect().toJSON(),
-      pin: pin?.getBoundingClientRect().toJSON(),
-    };
-  });
-  expect(layout.pin!.top).toBeCloseTo(pinTopBefore, 0);
-  expect(layout.toast!.bottom).toBeLessThanOrEqual(layout.pin!.top);
 
   await expect(xPage.locator('[data-slot="toast-title"]')).toHaveCount(0, {
     timeout: 15_000,
   });
 
-  const pin = xPage.getByRole("button", {
-    name: "Saved posts, 1 missed",
-  });
-  await expect(pin).toBeVisible();
-  await pin.click();
-  await expect(xPage.getByText("Missed")).toBeVisible();
-  await expect(xPage.getByText("Visit Post")).toBeVisible();
+  const inbox = xPage.getByRole("button", { name: "Inbox, 1 missed" });
+  await expect(inbox).toBeVisible();
+  await inbox.click();
+
+  await expect(xPage.getByRole("group", { name: "Inbox" })).toBeVisible();
+  await expect(xPage.getByText("24h window")).toBeVisible();
 
   await xPage
     .getByRole("button", { name: /Open saved post: Saved post:/ })
@@ -140,11 +103,11 @@ test("an ignored reminder waits in the pin for five minutes", async ({
 
   await xPage.goBack();
   await expect(
-    xPage.getByRole("button", { name: /Saved posts/ }),
-  ).toBeVisible();
+    xPage.getByRole("button", { name: /Inbox/ }),
+  ).toHaveCount(0);
 });
 
-test("dismissing with the cross does not add a missed reminder", async ({
+test("dismissing with the cross does not add to the inbox", async ({
   context,
   extensionId,
 }) => {
@@ -156,14 +119,10 @@ test("dismissing with the cross does not add a missed reminder", async ({
     }),
   ).toBeVisible({ timeout: 20_000 });
 
-  await xPage
-    .getByRole("button", { name: "Dismiss this reminder" })
-    .click();
+  await xPage.getByRole("button", { name: "Dismiss" }).click();
 
+  await expect(xPage.locator('[data-slot="toast-title"]')).toHaveCount(0);
   await expect(
-    xPage.locator('[data-slot="toast-title"]'),
+    xPage.getByRole("button", { name: /Inbox/ }),
   ).toHaveCount(0);
-  await expect(
-    xPage.getByRole("button", { name: "Saved posts" }),
-  ).toBeVisible();
 });

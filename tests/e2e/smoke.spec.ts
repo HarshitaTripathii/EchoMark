@@ -8,7 +8,7 @@ test("loads the built extension and opens the popup", async ({
   await page.goto(`chrome-extension://${extensionId}/popup.html`);
 
   await expect(
-    page.getByRole("heading", { name: "Your saves echo back." }),
+    page.getByRole("heading", { name: "EchoMark" }),
   ).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Scan my saved posts" }),
