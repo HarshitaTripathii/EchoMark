@@ -161,12 +161,6 @@ function Header() {
           </span>
           <span>EchoMark</span>
         </a>
-        <nav className="nav-links" aria-label="Main">
-          <a href="#how">How it works</a>
-          <a href="#email">Email</a>
-          <a href="#privacy">Privacy</a>
-          <a href="#faq">FAQ</a>
-        </nav>
         <a className="btn btn-small" href="#install">
           Get EchoMark
         </a>
@@ -199,7 +193,8 @@ function HeroVisual() {
   return (
     <div className="hero-visual reveal" aria-hidden="true">
       <div className="stage-glow" />
-      <div className="x-window">
+      <div className="x-stage">
+        <div className="x-window">
         <div className="x-bar">
           <span className="x-logo">X</span>
           <span className="x-title">Home</span>
@@ -257,14 +252,169 @@ function HeroVisual() {
         <span className="float-action">View post</span>
       </div>
 
-      <div className="float-inbox">
-        <EchoMark />
-        <span>Inbox</span>
-        <span className="float-badge">3</span>
+        <div className="float-inbox">
+          <EchoMark />
+          <span>Inbox</span>
+          <span className="float-badge">3</span>
+        </div>
       </div>
 
       <div className="stage-reflection" />
     </div>
+  );
+}
+
+function MiniPills() {
+  return (
+    <div className="mini-pills">
+      <span>Sports</span>
+      <span>Movies &amp; TV</span>
+      <span>Food &amp; Cooking</span>
+    </div>
+  );
+}
+
+function MiniToast() {
+  return (
+    <div className="mini-toast">
+      <span className="mini-toast-mark">
+        <EchoMark />
+      </span>
+      <span>Saved post: Sports</span>
+      <strong>View post</strong>
+    </div>
+  );
+}
+
+function MiniInbox() {
+  return (
+    <div className="mini-inbox">
+      <div className="mini-inbox-head">
+        <span>Inbox</span>
+        <span>2</span>
+      </div>
+      <div className="mini-inbox-row">
+        <span>Saved post: Sports</span>
+        <i />
+      </div>
+      <div className="mini-inbox-row">
+        <span>Saved post: Movies &amp; TV</span>
+        <i />
+      </div>
+    </div>
+  );
+}
+
+function MiniMail() {
+  return (
+    <div className="mini-mail">
+      <div className="mini-mail-top">
+        <EchoMark />
+        <span>EchoMark</span>
+      </div>
+      <strong>X posts worth another look</strong>
+      <i />
+      <i className="short" />
+    </div>
+  );
+}
+
+function MiniLocal() {
+  return (
+    <div className="mini-local">
+      <LockIcon />
+      <span>Stored on this device</span>
+    </div>
+  );
+}
+
+function MiniOpen() {
+  return (
+    <div className="mini-open">
+      <span>@matchdaynotes</span>
+      <span>Open on X →</span>
+    </div>
+  );
+}
+
+function FeatureCard({
+  icon,
+  title,
+  children,
+  visual,
+}: {
+  icon: React.ReactNode;
+  title: string;
+  children: React.ReactNode;
+  visual: React.ReactNode;
+}) {
+  return (
+    <article className="glass-card feature-card reveal">
+      <span className="step-icon">{icon}</span>
+      <h3>{title}</h3>
+      <p>{children}</p>
+      <div className="feature-visual">{visual}</div>
+    </article>
+  );
+}
+
+function FeatureGrid() {
+  return (
+    <section className="section feature-section" id="features">
+      <div className="section-head center reveal">
+        <h2>What it does</h2>
+        <p>
+          A small set of tools that work together, without asking you to change
+          how you use X.
+        </p>
+      </div>
+      <div className="feature-grid">
+        <FeatureCard
+          icon={<LayersIcon />}
+          title="Groups your saves"
+          visual={<MiniPills />}
+        >
+          Posts with the same meaning land in one topic, automatically.
+        </FeatureCard>
+        <FeatureCard
+          icon={<BookmarkIcon />}
+          title="Brings one back"
+          visual={<MiniToast />}
+        >
+          A saved post appears while you are reading something related.
+        </FeatureCard>
+        <FeatureCard
+          icon={<EchoMark />}
+          title="Waits in the Inbox"
+          visual={<MiniInbox />}
+        >
+          If you miss one, it stays for 24 hours, then gets out of the way.
+        </FeatureCard>
+        <FeatureCard
+          icon={<MailIcon />}
+          title="Sends a quiet email"
+          visual={<MiniMail />}
+        >
+          One topic and a few posts, every three days, only when there is
+          something new.
+        </FeatureCard>
+        <FeatureCard
+          icon={<LockIcon />}
+          title="Stays in your browser"
+          visual={<MiniLocal />}
+        >
+          No account, no analytics, no tracking. Your library stays on your
+          device.
+        </FeatureCard>
+        <FeatureCard
+          icon={<ArrowUpRightIcon />}
+          title="Opens on X"
+          visual={<MiniOpen />}
+        >
+          Every saved post opens in the same tab, with back and forward intact.
+        </FeatureCard>
+      </div>
+    </section>
   );
 }
 
@@ -304,8 +454,10 @@ function Hero() {
         <HeroVisual />
       </section>
 
+      <FeatureGrid />
+
       <section className="section" id="how">
-        <div className="section-head reveal">
+        <div className="section-head center reveal">
           <h2>How it works</h2>
           <p>
             No new folder to maintain. No second reading app. EchoMark works
@@ -441,8 +593,8 @@ function Hero() {
       </section>
 
       <section className="section" id="faq">
-        <div className="section-head reveal">
-          <h2>FAQ</h2>
+        <div className="section-head center reveal">
+          <h2>Frequently asked questions</h2>
         </div>
         <div className="faq-list">
           <Faq q="Does EchoMark read my DMs?">
@@ -469,31 +621,34 @@ function Hero() {
       </section>
 
       <section className="section install-section" id="install">
+        <div className="final-cta reveal">
+          <h2>Ready to bring your X saves back?</h2>
+          <p>
+            Install EchoMark and let the posts you bookmark come back to you.
+          </p>
+          <div className="install-actions">
+            <a
+              className="btn btn-primary"
+              href={RELEASES_URL}
+              target="_blank"
+              rel="noreferrer"
+            >
+              Developer build
+              <ArrowUpRightIcon />
+            </a>
+            <span className="btn btn-disabled" aria-disabled="true">
+              Chrome Web Store — coming soon
+            </span>
+          </div>
+          <p className="fine-print">
+            The Chrome Web Store listing is coming. Until it is live, use the
+            developer build from the GitHub release.
+          </p>
+        </div>
         <div className="glass-card install-card reveal">
           <div className="install-copy">
-            <h2>Install EchoMark.</h2>
-            <p>
-              The Chrome Web Store listing is coming. Until it is live, use the
-              developer build from the GitHub release.
-            </p>
-            <div className="install-actions">
-              <a
-                className="btn btn-primary"
-                href={RELEASES_URL}
-                target="_blank"
-                rel="noreferrer"
-              >
-                Developer build
-                <ArrowUpRightIcon />
-              </a>
-              <span className="btn btn-disabled" aria-disabled="true">
-                Chrome Web Store — coming soon
-              </span>
-            </div>
-            <p className="fine-print">
-              Only install from the GitHub release or the Chrome Web Store. A
-              ZIP from anywhere else is not trustworthy.
-            </p>
+            <h3>Install in four steps</h3>
+            <p>Only install from the GitHub release or the Chrome Web Store.</p>
           </div>
           <ol className="install-steps">
             <li>Download the latest release.</li>
@@ -574,9 +729,9 @@ function PrivacyPage() {
         <section className="legal-card">
           <h2>Delete your data</h2>
           <p>
-            Use “Clear library” in the popup to delete your local library. Use
-            “Turn off” in any email to delete your email record and pending
-            posts.
+            Use “Clear library” in the popup to delete your local library. If
+            you enabled email, write to the contact below to delete your email
+            record.
           </p>
         </section>
         <section className="legal-card">
