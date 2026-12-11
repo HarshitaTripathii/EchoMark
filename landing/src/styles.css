@@ -253,12 +253,9 @@ input {
 /* ── Header ───────────────────────────────────────────────── */
 
 .site-header {
-  position: sticky;
-  top: 0;
+  position: relative;
   z-index: 20;
-  border-bottom: 1px solid rgba(34, 78, 166, 0.18);
-  background: rgba(1, 2, 5, 0.62);
-  backdrop-filter: blur(20px) saturate(1.2);
+  background: transparent;
 }
 
 .nav {
@@ -1791,9 +1788,8 @@ input {
 /* ── Footer ───────────────────────────────────────────────── */
 
 .site-footer {
-  border-top: 1px solid rgba(34, 78, 166, 0.18);
-  background: rgba(1, 2, 5, 0.52);
-  backdrop-filter: blur(16px);
+  border-top: 1px solid rgba(34, 78, 166, 0.12);
+  background: transparent;
 }
 
 .footer-inner {
