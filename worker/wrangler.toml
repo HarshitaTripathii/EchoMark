@@ -12,7 +12,7 @@ REPLY_TO = "hello@harshita.xyz"
 [[d1_databases]]
 binding = "DB"
 database_name = "echomark-email"
-database_id = "REPLACE_WITH_D1_DATABASE_ID"
+database_id = "477633f2-f8eb-41d2-bbef-7dcfad7d21ef"
 migrations_dir = "migrations"
 
 [triggers]
