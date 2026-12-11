@@ -5,13 +5,62 @@ import {
   ChevronDownIcon,
   EchoMark,
   LayersIcon,
+  LikeIcon,
   LockIcon,
   MailIcon,
+  ReplyIcon,
+  RepostIcon,
+  ViewsIcon,
 } from "./Logo";
 
 const RELEASES_URL =
   "https://github.com/HarshitaTripathii/EchoMark/releases/latest";
 const CONTACT = "hello@harshita.xyz";
+
+const X_POSTS = [
+  {
+    name: "Matchday Notes",
+    handle: "@matchdaynotes",
+    time: "2h",
+    initials: "MN",
+    text: "The 70th-minute substitution changed the game. Fresh legs in the half-space, and suddenly the midfield had a passing lane.",
+  },
+  {
+    name: "Coach Maya",
+    handle: "@coachmaya",
+    time: "5h",
+    initials: "CM",
+    text: "The best teams do not chase the highlight. They rehearse the boring five-yard patterns until they are automatic.",
+  },
+  {
+    name: "Hoops Notes",
+    handle: "@hoopsnotes",
+    time: "8h",
+    initials: "HN",
+    text: "A simple rule: if the help defender has to travel more than two steps, the closeout is already late.",
+  },
+];
+
+const MAIL_POSTS = [
+  {
+    name: "Matchday Notes",
+    handle: "@matchdaynotes",
+    initials: "MN",
+    text: "The 70th-minute substitution changed the game. Fresh legs in the half-space, and suddenly the midfield had a passing lane.",
+  },
+  {
+    name: "Coach Maya",
+    handle: "@coachmaya",
+    initials: "CM",
+    text: "The best teams do not chase the highlight. They rehearse the boring five-yard patterns until they are automatic.",
+  },
+  {
+    name: "Hoops Notes",
+    handle: "@hoopsnotes",
+    initials: "HN",
+    text: "A simple rule: if the help defender has to travel more than two steps, the closeout is already late.",
+  },
+];
 
 function useReveal() {
   useEffect(() => {
@@ -39,23 +88,27 @@ function useReveal() {
   }, []);
 }
 
-function Droplets() {
-  const drops = useMemo(
+function FloatingMarks() {
+  const marks = useMemo(
     () =>
-      Array.from({ length: 18 }, (_, index) => {
-        const size = 6 + ((index * 7) % 26);
-        const x = (index * 37 + 9) % 96;
-        const y = (index * 23 + 6) % 78;
+      Array.from({ length: 16 }, (_, index) => {
+        const size = 14 + ((index * 9) % 28);
+        const x = (index * 41 + 7) % 94;
+        const y = (index * 29 + 11) % 76;
         return {
           id: index,
           style: {
             "--x": `${x}%`,
             "--y": `${y}%`,
             "--s": `${size}px`,
-            "--dur": `${13 + (index % 7) * 3}s`,
-            "--delay": `${-(index % 9) * 1.7}s`,
-            "--dx": `${(index % 2 === 0 ? 1 : -1) * (8 + (index % 5) * 4)}px`,
-            "--dy": `${-12 - (index % 6) * 5}px`,
+            "--dur": `${16 + (index % 7) * 4}s`,
+            "--delay": `${-(index % 8) * 2.1}s`,
+            "--dx": `${(index % 2 === 0 ? 1 : -1) * (10 + (index % 5) * 5)}px`,
+            "--dy": `${-14 - (index % 6) * 7}px`,
+            "--rot": `${(index % 2 === 0 ? -1 : 1) * (4 + (index % 4) * 3)}deg`,
+            "--o": `${0.16 + (index % 4) * 0.045}`,
+            "--wave-dur": `${5.5 + (index % 4) * 1.4}s`,
+            "--wave-delay": `${-(index % 6) * 0.9}s`,
           } as React.CSSProperties,
         };
       }),
@@ -63,9 +116,12 @@ function Droplets() {
   );
 
   return (
-    <div className="droplets" aria-hidden="true">
-      {drops.map((drop) => (
-        <span className="droplet" key={drop.id} style={drop.style} />
+    <div className="floating-marks" aria-hidden="true">
+      {marks.map((mark) => (
+        <span className="floating-mark" key={mark.id} style={mark.style}>
+          <EchoMark />
+          <span className="mark-wave" />
+        </span>
       ))}
     </div>
   );
@@ -90,7 +146,7 @@ function SiteBackground() {
           <path d="M-30 360C196 238 394 452 620 344s368-112 552 20 200 74 320 8" />
         </svg>
       </div>
-      <Droplets />
+      <FloatingMarks />
     </>
   );
 }
@@ -123,15 +179,9 @@ function Footer() {
   return (
     <footer className="site-footer">
       <div className="footer-inner">
-        <div className="footer-brand">
-          <span className="brand-mark">
-            <EchoMark />
-          </span>
-          <div>
-            <p className="footer-name">EchoMark</p>
-            <p className="footer-line">Your X bookmarks, back.</p>
-          </div>
-        </div>
+        <p className="footer-love">
+          Made with <span className="heart">♥</span> by Harshita.
+        </p>
         <div className="footer-links">
           <a href="/privacy">Privacy</a>
           <a href="/unsubscribe">Email preferences</a>
@@ -139,7 +189,6 @@ function Footer() {
             Releases
           </a>
         </div>
-        <p className="footer-love">Made with love by Harshita.</p>
         <p className="footer-copy">© 2026 EchoMark</p>
       </div>
     </footer>
@@ -152,20 +201,45 @@ function HeroVisual() {
       <div className="stage-glow" />
       <div className="x-window">
         <div className="x-bar">
-          <span className="x-dot" />
+          <span className="x-logo">X</span>
           <span className="x-title">Home</span>
           <span className="x-spacer" />
-          <span className="x-pill">For you</span>
+          <span className="x-compose">Post</span>
+        </div>
+        <div className="x-tabs">
+          <span className="x-tab active">For you</span>
+          <span className="x-tab">Following</span>
         </div>
         <div className="x-feed">
-          {[0, 1, 2].map((post) => (
-            <div className="x-post" key={post}>
-              <span className="x-avatar" />
-              <div className="x-lines">
-                <span className="x-line w-30" />
-                <span className="x-line w-88" />
-                <span className="x-line w-64" />
-                <span className="x-line w-44" />
+          {X_POSTS.map((post, index) => (
+            <div className="x-post" key={post.handle}>
+              <span className={`x-avatar a-${index}`}>{post.initials}</span>
+              <div className="x-post-body">
+                <div className="x-post-meta">
+                  <strong>{post.name}</strong>
+                  <span>
+                    {post.handle} · {post.time}
+                  </span>
+                </div>
+                <p className="x-text">{post.text}</p>
+                <div className="x-actions">
+                  <span>
+                    <ReplyIcon />
+                    24
+                  </span>
+                  <span>
+                    <RepostIcon />
+                    118
+                  </span>
+                  <span>
+                    <LikeIcon />
+                    2.4K
+                  </span>
+                  <span>
+                    <ViewsIcon />
+                    18K
+                  </span>
+                </div>
               </div>
             </div>
           ))}
@@ -189,10 +263,6 @@ function HeroVisual() {
         <span className="float-badge">3</span>
       </div>
 
-      <span className="float-chip chip-sports">Sports</span>
-      <span className="float-chip chip-movies">Movies &amp; TV</span>
-      <span className="float-chip chip-food">Food &amp; Cooking</span>
-
       <div className="stage-reflection" />
     </div>
   );
@@ -208,18 +278,15 @@ function Hero() {
           <span className="pool-ring ring-3" />
         </div>
         <div className="hero-copy">
-          <div className="hero-meta">
-            <span className="meta-dot" />
-            Local-first. Optional email.
-          </div>
           <h1>
             Your X bookmarks,
             <br />
             <span className="hero-accent">sent back to you.</span>
           </h1>
           <p className="hero-sub">
-            EchoMark groups the posts you bookmark on X and brings them back —
-            quietly on X, and in one email every three days.
+            EchoMark groups the posts you bookmark on X and shows them again
+            while you scroll. If you turn on email, a few come back every three
+            days.
           </p>
           <div className="hero-actions">
             <a className="btn btn-primary" href="#install">
@@ -231,26 +298,15 @@ function Hero() {
             </a>
           </div>
           <p className="hero-note">
-            Free. No account needed for the extension. Email is your choice.
+            Free. No account needed. Email needs one confirmation.
           </p>
         </div>
         <HeroVisual />
       </section>
 
-      <div className="topic-rail" aria-label="Example topics">
-        <span>Sports</span>
-        <span>Movies &amp; TV</span>
-        <span>Relationships</span>
-        <span>Food &amp; Cooking</span>
-        <span>Money &amp; Finance</span>
-        <span>Health &amp; Fitness</span>
-        <span>Tech &amp; Programming</span>
-        <span>Pets &amp; Animals</span>
-      </div>
-
       <section className="section" id="how">
         <div className="section-head reveal">
-          <h2>Bookmark on X. Let it come back.</h2>
+          <h2>How it works</h2>
           <p>
             No new folder to maintain. No second reading app. EchoMark works
             with the bookmarks you already have.
@@ -288,10 +344,6 @@ function Hero() {
             </p>
           </article>
         </div>
-        <p className="name-note reveal">
-          The name is simple: a bookmark should come back to you, not disappear
-          into a folder.
-        </p>
       </section>
 
       <section className="section email-section" id="email">
@@ -305,11 +357,10 @@ function Hero() {
           <ul className="plain-list">
             <li>One topic per email. No count, no streak, no daily ping.</li>
             <li>Only posts you have not already received.</li>
-            <li>Pause for 30 days or turn it off from any email.</li>
           </ul>
           <p className="fine-print">
-            Email is optional. Turn it on in Settings, add your address, and
-            confirm it. No email is sent before that.
+            Email is on in Settings, but no email is sent until you add and
+            confirm an address.
           </p>
         </div>
         <div className="mail-stage reveal" aria-hidden="true">
@@ -323,24 +374,27 @@ function Hero() {
             </div>
             <p className="mail-subject">X posts worth another look</p>
             <p className="mail-intro">
-              You bookmarked these posts on X. Maybe one is worth another look.
+              You saved these posts on X. Here are a few worth another look.
             </p>
             <span className="mail-topic">Sports</span>
-            {[0, 1, 2].map((post) => (
-              <div className="mail-post" key={post}>
-                <div>
-                  <span className={`mail-avatar a-${post}`} />
-                  <span className="mail-author">@author</span>
-                  <p className="mail-text">
-                    A saved post worth opening again.
-                  </p>
+            {MAIL_POSTS.map((post, index) => (
+              <div className="mail-post" key={post.handle}>
+                <div className="mail-post-main">
+                  <span className={`mail-avatar a-${index}`}>
+                    {post.initials}
+                  </span>
+                  <div>
+                    <span className="mail-author">
+                      {post.name}{" "}
+                      <span className="mail-handle">{post.handle}</span>
+                    </span>
+                    <p className="mail-text">{post.text}</p>
+                  </div>
                 </div>
                 <span className="mail-open">Open on X</span>
               </div>
             ))}
-            <p className="mail-footer">
-              You turned on X bookmarks by email. Pause 30 days · Turn off.
-            </p>
+            <p className="mail-footer">You saved these on X.</p>
           </div>
           <div className="mail-reflection" />
         </div>
@@ -363,22 +417,20 @@ function Hero() {
           </div>
           <div className="privacy-grid">
             <div>
-              <h3>No account</h3>
+              <h3>No account needed</h3>
               <p>The extension works without signing in.</p>
             </div>
             <div>
-              <h3>Email is optional</h3>
+              <h3>Email needs confirmation</h3>
               <p>
                 If you turn it on, we store your address, one topic, a one-line
-                post text, and the post link. Nothing else.
+                post text, and the post link. Confirm the address before
+                anything is sent.
               </p>
             </div>
             <div>
-              <h3>Delete anytime</h3>
-              <p>
-                Clear the library in the popup, or turn email off from any
-                letter.
-              </p>
+              <h3>Clear anytime</h3>
+              <p>Use Clear library in the popup whenever you want.</p>
             </div>
           </div>
           <a className="text-link" href="/privacy">
@@ -390,7 +442,7 @@ function Hero() {
 
       <section className="section" id="faq">
         <div className="section-head reveal">
-          <h2>Questions, answered plainly.</h2>
+          <h2>FAQ</h2>
         </div>
         <div className="faq-list">
           <Faq q="Does EchoMark read my DMs?">
@@ -404,10 +456,6 @@ function Hero() {
           <Faq q="How often will I get an email?">
             At most one every three days, and only when you have saved something
             new since the last one. If nothing is new, nothing is sent.
-          </Faq>
-          <Faq q="Can I pause or stop the email?">
-            Yes. Every email has a “Pause 30 days” link and a “Turn off” link.
-            You can also turn the email option off in Settings.
           </Faq>
           <Faq q="Is it free?">
             Yes. The extension is free. The email is free at the project’s
@@ -559,29 +607,27 @@ function UnsubscribePage() {
         {token ? (
           <>
             <p className="legal-lede">
-              You can pause X bookmarks by email for 30 days, or turn it off
-              completely.
+              You can pause X bookmarks by email, or stop them completely.
             </p>
             <div className="preference-actions">
               <a
                 className="btn btn-primary"
                 href={`/api/email/pause?token=${encodeURIComponent(token)}`}
               >
-                Pause 30 days
+                Pause emails
               </a>
               <a
                 className="btn btn-quiet"
                 href={`/api/email/off?token=${encodeURIComponent(token)}`}
               >
-                Turn off
+                Stop emails
               </a>
             </div>
           </>
         ) : (
           <>
             <p className="legal-lede">
-              Open the “Pause 30 days” or “Turn off” link from your latest
-              EchoMark email.
+              Open the pause or stop link from your latest EchoMark email.
             </p>
             <p className="fine-print">
               If you do not have the email, write to{" "}
